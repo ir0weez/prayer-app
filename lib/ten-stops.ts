@@ -323,6 +323,43 @@ const REGISTRY: TenStops[] = [
       { title: 'A Man Named Evil', passage: '2 Kings 25:27-30', startSec: 1354.1 },
     ],
   },
+  {
+    book: 'Proverbs',
+    title: 'Ten Stops in Proverbs',
+    // The shown duration: 16:06 = 966s. The file itself probes
+    // at 966.9s; the registry carries 966 so every surface
+    // says 16:06 (NotebookLM's own shown length for the tour),
+    // as above. The tour sits inside the 15–20-minute target —
+    // no length flag.
+    durationSec: 966,
+    sizeBytes: 5102994,
+    url: 'https://github.com/ir0weez/prayer-app/releases/download/ten-stops-library/proverbs-ten-stops.m4a',
+    fileName: 'proverbs-ten-stops.m4a',
+    // The ten stops (v560), from the tour's own transcript
+    // (local faster-whisper run over the phone copy,
+    // 2026-12-01): each startSec is the announcement moment,
+    // verified in order. The stops are Jonathan's
+    // session-verdict list, locked by him 2026-12-01 — all
+    // ten earned their seats on session singling-out, no
+    // fill picks needed. No steering calls were needed: the
+    // list carries none of his superseded positions, and his
+    // notes went in whole and unedited — and the one watch
+    // item, Prov 3:9-10's firstfruits section, was bound
+    // nowhere in the assembly and appears nowhere in the
+    // tour.
+    movements: [
+      { title: "Listen to God's Law", passage: 'Proverbs 3:1-8', startSec: 78.8 },
+      { title: 'Compared Wisdom', passage: 'Proverbs 4:20-27', startSec: 207.4 },
+      { title: 'Seven Things God Hates', passage: 'Proverbs 6:16-23', startSec: 321.5 },
+      { title: 'Speak the Truth', passage: 'Proverbs 13:16-25', startSec: 410.9 },
+      { title: 'Good Words, Bad Decisions', passage: 'Proverbs 15:19-23', startSec: 502.8 },
+      { title: 'Friends or Fighters', passage: 'Proverbs 17:17-21', startSec: 571.0 },
+      { title: "Falling Isn't Funny", passage: 'Proverbs 24:15-20', startSec: 617.1 },
+      { title: 'Pouring Out & In', passage: 'Proverbs 27:8-10', startSec: 680.2 },
+      { title: 'Who Is Wisdom?', passage: 'Proverbs 30:1-6', startSec: 761.0 },
+      { title: 'A Virtuous Woman', passage: 'Proverbs 31:10-31', startSec: 838.6 },
+    ],
+  },
 ];
 
 /** Every Ten Stops tour the app knows about (a copy — callers

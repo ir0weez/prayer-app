@@ -246,7 +246,10 @@ describe('v507 model — only registered books carry an indicator', () => {
     // v557 RE-BASE (2026-11-23): 2 Kings is registered now
     // too. Proverbs — commentary complete, no tour — carries
     // the unregistered case.
-    expect(getTenStops('Proverbs')).toBeNull();
+    // v560 RE-BASE (2026-12-01): Proverbs is registered now
+    // too. Song of Solomon — commentary complete, no tour —
+    // carries the unregistered case.
+    expect(getTenStops('Song of Solomon')).toBeNull();
     expect(getTenStops('Hebrews')).not.toBeNull();
     expect(getTenStops('Genesis')).not.toBeNull();
   });

@@ -81,8 +81,13 @@ const SECOND_KINGS_STOPS = [
 
 describe('v557 Ten Stops registry — nine tours', () => {
   it('exactly nine, 2 Kings appended after 1 Kings, Hebrews still first', () => {
+    // v560 RE-BASE (2026-12-01): Proverbs was generated,
+    // verified and hosted the same way and registered in
+    // v560, appended after 2 Kings — the registry now holds
+    // ten; the nine tours of v557 still lead in the same
+    // order.
     const all = tenStopsRegistry();
-    expect(all.length).toBe(9);
+    expect(all.length).toBe(10);
     expect(all.map((e) => e.book)).toEqual([
       'Hebrews',
       'Genesis',
@@ -93,6 +98,7 @@ describe('v557 Ten Stops registry — nine tours', () => {
       '2 Samuel',
       '1 Kings',
       '2 Kings',
+      'Proverbs',
     ]);
     expect(all[0].book).toBe('Hebrews');
   });

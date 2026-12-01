@@ -86,8 +86,13 @@ describe('v516 Ten Stops registry — five tours', () => {
     // v557, appended after 1 Kings — the registry now holds
     // nine; the five tours of v516 still lead in the same
     // order.
+    // v560 RE-BASE (2026-12-01): Proverbs was generated,
+    // verified and hosted the same way and registered in
+    // v560, appended after 2 Kings — the registry now holds
+    // ten; the five tours of v516 still lead in the same
+    // order.
     const all = tenStopsRegistry();
-    expect(all.length).toBe(9);
+    expect(all.length).toBe(10);
     expect(all.map((e) => e.book)).toEqual([
       'Hebrews',
       'Genesis',
@@ -98,6 +103,7 @@ describe('v516 Ten Stops registry — five tours', () => {
       '2 Samuel',
       '1 Kings',
       '2 Kings',
+      'Proverbs',
     ]);
     expect(all[0].book).toBe('Hebrews');
   });

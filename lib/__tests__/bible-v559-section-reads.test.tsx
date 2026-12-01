@@ -9,11 +9,15 @@
  * stands up offline exactly as it does on device.
  *
  * Pins:
- *  (a) the contents dress: a marked section's number is replaced
- *      by the filled check disc in the book colour, its title
- *      takes the Schedule check-off dress (line-through, colour
- *      dropped to the muted tone), its row carries the faint
- *      book-colour wash; an unmarked row is exactly as before;
+ *  (a) the contents dress: the toggle seat beside each title is
+ *      a little bubble check box (v561) — an empty ring in the
+ *      book colour while unread, the filled check disc in the
+ *      book colour once read — with the section number standing
+ *      beside it in both states and a ≥44px effective touch
+ *      target; a marked section's title takes the Schedule
+ *      check-off dress (line-through, colour dropped to the
+ *      muted tone) and its row carries the faint book-colour
+ *      wash; an unmarked row is otherwise exactly as before;
  *  (b) the quiet count at the head of the contents list and the
  *      meta row's book-colour Read pill, present only while at
  *      least one section stands marked;
@@ -22,9 +26,9 @@
  *      while his note text, on the same selectable-text surface,
  *      carries NO strike and NO mute;
  *  (d) door 1 end to end: tapping the last unmarked section's
- *      number completes the chapter (the stored read + the
+ *      toggle completes the chapter (the stored read + the
  *      Journal line, minted by the existing door); tapping a
- *      marked number on the completed chapter clears the chapter
+ *      marked toggle on the completed chapter clears the chapter
  *      read and the Journal line survives;
  *  (e) door 2 end to end: the page's own scroll tracking — laying
  *      out the section cards and scrolling the reader's ScrollView
@@ -325,7 +329,7 @@ beforeEach(() => {
 });
 
 describe('v559 (a)+(b) — the contents dress, the count, the meta pill', () => {
-  it('a marked row wears the disc, the struck muted title and the wash; an unmarked row is untouched', async () => {
+  it('a marked row wears the disc, the struck muted title and the wash; an unmarked row wears the empty ring', async () => {
     seedStore([SECTIONS[0]]);
     const renderer = await renderPage();
     const root = renderer.root;
@@ -339,17 +343,24 @@ describe('v559 (a)+(b) — the contents dress, the count, the meta pill', () => 
     expect(pill.props.accessibilityLabel).toBe(`1 of ${SECTIONS.length} sections read`);
     expect(flatten(pill.props.style).backgroundColor).toBe(palette.rasp);
 
-    // Marked row: the number is GONE, replaced by the check disc
-    // in the book colour.
+    // Marked row (v561): the bubble stands FILLED — the check
+    // disc in the book colour — the number stands beside it, and
+    // no empty ring remains.
     const markedToggle = toggleOf(root, SECTIONS[0]);
     const discs = markedToggle.findAll(
       (n) => n.type === View && flatten(n.props.style).backgroundColor === palette.rasp && flatten(n.props.style).width === 20,
     );
     expect(discs.length).toBe(1);
-    // The number itself is gone (the one Text left inside is the
-    // disc's check glyph, which the icon mock renders as text).
-    expect(markedToggle.findAllByType(Text).filter((n) => n.props.children === 1).length).toBe(0);
+    expect(
+      markedToggle.findAll(
+        (n) => n.type === View && flatten(n.props.style).borderColor === palette.rasp && flatten(n.props.style).width === 23,
+      ).length,
+    ).toBe(0);
+    expect(markedToggle.findAllByType(Text).filter((n) => n.props.children === 1).length).toBe(1);
     expect(markedToggle.findAllByType(Text).filter((n) => n.props.children === 'icon:check').length).toBe(1);
+    // The door is a real fingertip target: bubble + number plus
+    // the hit slop measures ≥44px in both axes in both states.
+    expect(markedToggle.props.hitSlop).toEqual({ top: 12, bottom: 12, left: 4, right: 4 });
     // The row itself carries the faint book-colour wash.
     const markedRow = markedToggle.parent!;
     // (RNW re-formats the alpha as 0.10 — canonicalize before comparing.)
@@ -362,8 +373,23 @@ describe('v559 (a)+(b) — the contents dress, the count, the meta pill', () => 
     expect(flatten(markedTitle[0].props.style).textDecorationLine).toBe('line-through');
     expect(flatten(markedTitle[0].props.style).color).toBe(colors.muted);
 
-    // Unmarked row: the plain number, the plain title, no wash.
+    // Unmarked row (v561): the bubble stands EMPTY — a ring in
+    // the book colour, no fill, no disc — the number stands
+    // beside it, and the same generous hit slop rides the door.
     const plainToggle = toggleOf(root, SECTIONS[1]);
+    const rings = plainToggle.findAll(
+      (n) => n.type === View && flatten(n.props.style).borderColor === palette.rasp && flatten(n.props.style).width === 23,
+    );
+    expect(rings.length).toBe(1);
+    expect(flatten(rings[0].props.style).height).toBe(23);
+    expect(flatten(rings[0].props.style).borderWidth).toBe(2);
+    expect(flatten(rings[0].props.style).backgroundColor).toBeUndefined();
+    expect(
+      plainToggle.findAll(
+        (n) => n.type === View && flatten(n.props.style).backgroundColor === palette.rasp && flatten(n.props.style).width === 20,
+      ).length,
+    ).toBe(0);
+    expect(plainToggle.props.hitSlop).toEqual({ top: 12, bottom: 12, left: 4, right: 4 });
     const numbers = plainToggle.findAllByType(Text);
     expect(numbers.length).toBe(1);
     expect(numbers[0].props.children).toBe(2);
@@ -416,8 +442,8 @@ describe('v559 (c) — the panel: verses struck, his notes never', () => {
   });
 });
 
-describe('v559 (d) — door 1: the number tap completes and un-completes the chapter', () => {
-  it('tapping the last number runs the chapter door once; tapping a marked number clears the read, the line survives', async () => {
+describe('v559 (d) — door 1: the bubble tap completes and un-completes the chapter', () => {
+  it('tapping the last toggle runs the chapter door once; tapping a marked toggle clears the read, the line survives', async () => {
     seedStore(SECTIONS.slice(0, -1));
     const renderer = await renderPage();
     const last = SECTIONS[SECTIONS.length - 1];

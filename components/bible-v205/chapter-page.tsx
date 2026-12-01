@@ -1924,12 +1924,19 @@ export function ChapterPageView(props: ChapterPageProps) {
           ) : null}
           {sections.map((s, i) => {
             // v559: a marked section wears the check-off dress —
-            // the number becomes a filled check disc in the book
-            // colour, the title takes the Schedule check-off dress
+            // the title takes the Schedule check-off dress
             // (line-through, colour dropped to the muted tone,
             // weight unchanged), and a faint book-colour wash lies
-            // across the row. The NUMBER alone is the toggle door;
-            // the rest of the row still jumps, as it always did.
+            // across the row. The rest of the row still jumps, as
+            // it always did.
+            // v561: the toggle door is a little bubble check box
+            // beside the title cluster (his words) with the number
+            // standing beside it — an empty ring in the book colour
+            // while unread, the filled check disc once read — and
+            // the pressable covering bubble + number carries a
+            // generous hit slop, so the door is a real fingertip
+            // target (v559 made the bare number alone the door,
+            // and it was too small to hit).
             const marked = studyState
               ? sectionReadDate(studyState, book, chapter, s.start, s.end) !== null
               : false;
@@ -1944,8 +1951,8 @@ export function ChapterPageView(props: ChapterPageProps) {
             >
               <Pressable
                 testID={`toc-section-toggle-${s.start}-${s.end}`}
-                style={styles.tocNumSlot}
-                hitSlop={8}
+                style={styles.tocToggle}
+                hitSlop={{ top: 12, bottom: 12, left: 4, right: 4 }}
                 onPress={() => handleToggleSection({ start: s.start, end: s.end })}
                 accessibilityLabel={
                   marked
@@ -1958,8 +1965,9 @@ export function ChapterPageView(props: ChapterPageProps) {
                     <MaterialIcons name="check" size={12} color="#FFFFFF" />
                   </View>
                 ) : (
-                  <Text style={[styles.tocNum, { color: palette.rasp }]}>{i + 1}</Text>
+                  <View style={[styles.tocBubble, { borderColor: palette.rasp }]} />
                 )}
+                <Text style={[styles.tocNum, { color: palette.rasp }]}>{i + 1}</Text>
               </Pressable>
               <Pressable
                 style={styles.tocJump}
@@ -3451,11 +3459,16 @@ const styles = StyleSheet.create({
   // v559: the section-read dress at the approved drawing's measure
   // (section-read-mockups-v3.html) — the contents rows gain the
   // drawing's 6px inset so the marked row's wash has its ground;
-  // the number's slot is the toggle door; the disc is the drawing's
-  // 20px filled check; the count line and the meta Read pill sit at
-  // the drawing's sizes.
+  // the disc is the drawing's 20px filled check; the count line
+  // and the meta Read pill sit at the drawing's sizes.
+  // v561: the toggle seat is a cluster — the bubble (a 23px ring
+  // in the book colour while unread, the 20px filled disc once
+  // read) with the number standing beside it, centred against the
+  // row; with its hit slop the door measures ≥44px in both axes
+  // in both states.
   tocRowPad: { paddingHorizontal: 6 },
-  tocNumSlot: { width: 22, alignItems: 'center', justifyContent: 'center' },
+  tocToggle: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: 6 },
+  tocBubble: { width: 23, height: 23, borderRadius: 999, borderWidth: 2 },
   tocCheckDisc: { width: 20, height: 20, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   tocJump: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 9 },
   secCount: { fontSize: 12, textAlign: 'right', paddingTop: 8, paddingRight: 2 },

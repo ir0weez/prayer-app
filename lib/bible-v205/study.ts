@@ -42,6 +42,19 @@ export interface StudyState {
    * chapter READ. The reading track — independent of `overrides` in
    * both directions. Absent key = not read. */
   reads: Record<string, string>;
+  /** v559: "Book|chapter|start-end" -> ISO date (YYYY-MM-DD) he
+   * marked that SECTION read. A section's identity is its verse
+   * range: his sections are never re-cut (the 2026-11-01 rule), so
+   * the range is stable across both reader modes and across app
+   * versions. The track lives in this store, so it rides the DATA
+   * backup inside the study-state JSON exactly as `reads` does.
+   * Marking every section of a chapter completes the chapter
+   * through the chapter door (applySectionMark below); the chapter
+   * track stays the one the tallies, queue and Journal read.
+   * Optional in the type like the other later-added fields
+   * (positionSeeded & friends): the seed and the loader always
+   * write it, and the helpers below read an absent track as empty. */
+  sectionReads?: Record<string, string>;
   /** Chapters he has queued to write, in the app. */
   writeQueue: QueueItem[];
   /** Chapters he has queued to re-study, in the app. */
@@ -112,6 +125,7 @@ export function seedStudyState(): StudyState {
   return {
     overrides: {},
     reads: {},
+    sectionReads: {},
     writeQueue: [],
     restudyQueue: [],
     currentBook: null,
@@ -129,6 +143,28 @@ export function normalizeReads(raw: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
     if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) out[key] = value;
+  }
+  return out;
+}
+
+/** v559: normalize the stored section-read track —
+ * "Book|chapter|start-end" -> ISO date. Keys are re-built from
+ * their parsed parts (book names never contain '|'), so a stored
+ * key that does not parse to a real range, or whose value is not
+ * an ISO date, drops entry by entry; a pre-v559 record has no
+ * field at all and loads as an empty track. */
+export function normalizeSectionReads(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) continue;
+    const match = /^(.+)\|(\d+)\|(\d+)-(\d+)$/.exec(key);
+    if (!match) continue;
+    const chapter = Number(match[2]);
+    const start = Number(match[3]);
+    const end = Number(match[4]);
+    if (start < 1 || end < start) continue;
+    out[`${match[1]}|${chapter}|${start}-${end}`] = value;
   }
   return out;
 }
@@ -154,6 +190,8 @@ export async function loadStudyState(): Promise<StudyState> {
           overrides: parsed.overrides ?? {},
           // v228: pre-v228 records have no read track — it loads empty.
           reads: normalizeReads(parsed.reads),
+          // v559: pre-v559 records have no section track — empty.
+          sectionReads: normalizeSectionReads((parsed as { sectionReads?: unknown }).sectionReads),
           writeQueue: Array.isArray(parsed.writeQueue) ? parsed.writeQueue : [],
           restudyQueue: Array.isArray(parsed.restudyQueue) ? parsed.restudyQueue : [],
           // v211: pre-v211 records have no position fields — they
@@ -248,6 +286,168 @@ export function clearChapterRead(state: StudyState, book: string, chapter: numbe
   const reads = { ...state.reads };
   delete reads[chapterKey(book, chapter)];
   return { ...state, reads };
+}
+
+// ─── v559: the SECTION READ track ───────────────────────────────────────────
+// Per-section read marking in the reader (his Dec 1 ask, approved
+// drawing section-read-mockups-v3.html). Two doors mark a section —
+// tapping its number in the contents list, and the reading position
+// reaching the section's final verse — and both land here, in the
+// pure model, so the chapter-completion rule has exactly one home:
+//   · marking the LAST unmarked section completes the chapter —
+//     the caller runs the existing chapter door (markChapterRead)
+//     on the returned state, so the Journal line, the header Read
+//     pill, tallies and queue behave exactly as a manual mark;
+//   · un-marking a section while the chapter's sections are no
+//     longer all marked clears the chapter read — the caller runs
+//     unmarkChapterRead; the Journal line survives (the v554 rule
+//     lives in that door: un-marking never deletes the line).
+
+/** One section's identity in the reader's own model: its range. */
+export interface SectionRange {
+  start: number;
+  end: number;
+}
+
+/** The section-read key: "Book|chapter|start-end". */
+export function sectionKey(book: string, chapter: number, start: number, end: number): string {
+  return `${chapterKey(book, chapter)}|${start}-${end}`;
+}
+
+/** The section's read date (ISO, YYYY-MM-DD), or null when unmarked. */
+export function sectionReadDate(
+  state: StudyState,
+  book: string,
+  chapter: number,
+  start: number,
+  end: number,
+): string | null {
+  return state.sectionReads?.[sectionKey(book, chapter, start, end)] ?? null;
+}
+
+/** Pure: stamp the section read on the given ISO date. A standing
+ * mark keeps its first date (the chapter track's discipline). */
+export function setSectionRead(
+  state: StudyState,
+  book: string,
+  chapter: number,
+  start: number,
+  end: number,
+  dateISO: string,
+): StudyState {
+  const key = sectionKey(book, chapter, start, end);
+  const track = state.sectionReads ?? {};
+  if (track[key]) return state;
+  return { ...state, sectionReads: { ...track, [key]: dateISO } };
+}
+
+/** Pure: remove the section's read mark. */
+export function clearSectionRead(
+  state: StudyState,
+  book: string,
+  chapter: number,
+  start: number,
+  end: number,
+): StudyState {
+  const key = sectionKey(book, chapter, start, end);
+  const track = state.sectionReads ?? {};
+  if (!(key in track)) return state;
+  const sectionReads = { ...track };
+  delete sectionReads[key];
+  return { ...state, sectionReads };
+}
+
+/** How many of the given sections stand marked. */
+export function markedSectionCount(
+  state: StudyState,
+  book: string,
+  chapter: number,
+  sections: SectionRange[],
+): number {
+  return sections.filter((s) => sectionReadDate(state, book, chapter, s.start, s.end) !== null).length;
+}
+
+/** True when the list is non-empty and every section stands marked. */
+export function allSectionsMarked(
+  state: StudyState,
+  book: string,
+  chapter: number,
+  sections: SectionRange[],
+): boolean {
+  return sections.length > 0 && markedSectionCount(state, book, chapter, sections) === sections.length;
+}
+
+/** What the caller must run through the chapter door after a
+ * section-track change: 'mark' completes the chapter, 'clear'
+ * un-completes it, null leaves the chapter track alone. */
+export type SectionChapterDoor = 'mark' | 'clear' | null;
+
+export interface SectionMarkResult {
+  /** The state with the section track applied. The chapter door
+   * (when named) is run on THIS state, so its own save persists
+   * the section marks with the chapter mark in one write. */
+  state: StudyState;
+  chapterDoor: SectionChapterDoor;
+}
+
+/** Pure: toggle ONE section (the contents-number door) and report
+ * the chapter consequence against the chapter's full section list. */
+export function applySectionMark(
+  state: StudyState,
+  book: string,
+  chapter: number,
+  section: SectionRange,
+  marked: boolean,
+  allSections: SectionRange[],
+  dateISO: string,
+): SectionMarkResult {
+  const next = marked
+    ? setSectionRead(state, book, chapter, section.start, section.end, dateISO)
+    : clearSectionRead(state, book, chapter, section.start, section.end);
+  if (next === state) return { state, chapterDoor: null };
+  if (marked) {
+    return {
+      state: next,
+      chapterDoor:
+        chapterReadDate(next, book, chapter) === null && allSectionsMarked(next, book, chapter, allSections)
+          ? 'mark'
+          : null,
+    };
+  }
+  return {
+    state: next,
+    chapterDoor:
+      chapterReadDate(next, book, chapter) !== null && !allSectionsMarked(next, book, chapter, allSections)
+        ? 'clear'
+        : null,
+  };
+}
+
+/** Pure: mark every section in `passed` that is not yet marked
+ * (the auto-mark door — the reading position reached their final
+ * verses) and report the chapter consequence. Auto-mark only ever
+ * marks; it never clears. Returns the SAME state when nothing was
+ * newly marked, so the caller can skip the save. */
+export function applyAutoSectionMarks(
+  state: StudyState,
+  book: string,
+  chapter: number,
+  passed: SectionRange[],
+  allSections: SectionRange[],
+  dateISO: string,
+): SectionMarkResult {
+  let next = state;
+  for (const s of passed) {
+    next = setSectionRead(next, book, chapter, s.start, s.end, dateISO);
+  }
+  if (next === state) return { state, chapterDoor: null };
+  return {
+    state: next,
+    chapterDoor:
+      chapterReadDate(next, book, chapter) === null && allSectionsMarked(next, book, chapter, allSections)
+        ? 'mark'
+        : null,
+  };
 }
 
 /** Both marks for one chapter — the book grid's data in one call:

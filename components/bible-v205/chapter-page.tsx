@@ -31,6 +31,23 @@
 // only segmented control. The title row is untouched, every control
 // survives, and the v251 measured-header machinery is untouched —
 // it simply measures a shorter header now.
+//
+// ─── v559: per-section read marking ──────────────────────────────────
+// His Dec 1 ask ("Is there a way to mark off a section I've finished
+// reading?"), approved drawing section-read-mockups-v3.html. Two
+// doors mark a section in the study store's section track: tapping
+// its NUMBER in the Contents list, and the v405 scroll head passing
+// it (the same tracking behind the "Ver. X–Y" meta — no new scroll
+// machinery). A marked section's contents row wears the check-off
+// dress (check disc in the book colour, title struck to the muted
+// tone, faint wash), the contents head gains a quiet "n of N
+// sections" count, the meta row gains the small book-colour Read
+// pill, and inside the section card the Scripture verses — never
+// his notes — render struck and muted toward the card's own
+// ground. Marking the last unmarked section completes the chapter
+// through the existing chapter door; un-marking one clears the
+// chapter read the same way (the Journal line survives). Marking
+// is instant and still — no animation.
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
@@ -110,13 +127,21 @@ import {
   type ProfileIdentity,
 } from '@/lib/bible-v205/bubbles';
 import {
+  applyAutoSectionMarks,
+  applySectionMark,
   chapterDisplayMarks,
   chapterReadDate,
   chapterStatus,
   formatReadDate,
   loadStudyState,
+  markedSectionCount,
+  saveStudyState,
+  sectionReadDate,
   type StudyState,
 } from '@/lib/bible-v205/study';
+import { formatDateLocal } from '@/lib/date-utils';
+import { mix } from '@/lib/color-themes';
+import { hexToRgba } from '@/lib/bible-v205/palette-accents';
 import { markChapterRead, unmarkChapterRead } from '@/lib/bible-v205/rewards';
 import {
   chapterHasNotes,
@@ -812,6 +837,10 @@ export function ChapterPageView(props: ChapterPageProps) {
   const display = studyState
     ? chapterDisplayMarks(studyState, book, chapter, chapterHasNotes(book, chapter, studioImports))
     : null;
+  // v559: how many of this mode's sections stand marked read —
+  // drives the meta row's Read pill and (in With-notes mode) the
+  // contents list's count line and row dress.
+  const markedCount = studyState ? markedSectionCount(studyState, book, chapter, sections) : 0;
 
   const keptTotal = flat.filter((f) =>
     isKept(displayMarks, book, chapter, f.entry.start, f.entry.end, f.entry.blocks.some((b) => b.kind === 'highlight')),
@@ -1240,6 +1269,93 @@ export function ChapterPageView(props: ChapterPageProps) {
     if (readDate !== null) await handleClearRead();
     else await handleMarkRead();
   };
+  // ─── v559: per-section read marking (his Dec 1 ask; approved
+  // drawing section-read-mockups-v3.html) ─────────────────────────
+  // Two doors, one dress, both landing in the study store's pure
+  // model (applySectionMark / applyAutoSectionMarks), which also
+  // names the chapter consequence: marking the last unmarked
+  // section completes the chapter through the SAME doors above
+  // (the Journal line, header pill, tallies and queue follow for
+  // free), and un-marking one section of a section-completed
+  // chapter clears the chapter read through unmarkChapterRead —
+  // the Journal line survives, per the v554 rule inside that door.
+  // Marking is instant and still — no animation (his rule: record
+  // things stay still).
+  //
+  // The section ops run one at a time through a promise chain and
+  // read the latest state from a ref, so a tap and an auto-mark
+  // landing together can never save over each other. The refs are
+  // assigned during render — the composerCloseRef discipline.
+  const studyStateRef = useRef<StudyState | null>(null);
+  studyStateRef.current = studyState;
+  const sectionsRef = useRef(sections);
+  sectionsRef.current = sections;
+  const sectionOpsRef = useRef<Promise<void>>(Promise.resolve());
+  const enqueueSectionOp = (op: () => Promise<void>) => {
+    sectionOpsRef.current = sectionOpsRef.current.then(op, op);
+  };
+  /** Run one computed section-mark result: the chapter door when
+   * the model names one (its own save persists the section marks
+   * with the chapter mark in one write), else a plain store save. */
+  const runSectionResult = async (result: ReturnType<typeof applySectionMark>) => {
+    if (result.chapterDoor === 'mark') {
+      const done = await markChapterRead(result.state, book, chapter, undefined, studioImports);
+      studyStateRef.current = done.state;
+      setStudyState(done.state);
+    } else if (result.chapterDoor === 'clear') {
+      const done = await unmarkChapterRead(result.state, book, chapter);
+      studyStateRef.current = done;
+      setStudyState(done);
+    } else if (result.state !== studyStateRef.current) {
+      await saveStudyState(result.state);
+      studyStateRef.current = result.state;
+      setStudyState(result.state);
+    }
+  };
+  const sectionOpsRefLatest = useRef({ runSectionResult });
+  sectionOpsRefLatest.current = { runSectionResult };
+  /** Door 1: tapping a section's NUMBER in the contents list
+   * toggles that section. (The rest of the row still jumps.) */
+  const handleToggleSection = (section: { start: number; end: number }) => {
+    enqueueSectionOp(async () => {
+      const state = studyStateRef.current;
+      if (!state) return;
+      const marked = sectionReadDate(state, book, chapter, section.start, section.end) !== null;
+      const result = applySectionMark(
+        state,
+        book,
+        chapter,
+        section,
+        !marked,
+        sectionsRef.current,
+        formatDateLocal(new Date()),
+      );
+      await sectionOpsRefLatest.current.runSectionResult(result);
+    });
+  };
+  /** Door 2: the auto-mark — the reading position (the same head
+   * the v405 scroll stats track for the "Ver. X–Y" meta) reached
+   * the final verse of every section ending at or before
+   * `throughEnd`. Only ever marks; a section already marked (by
+   * either door) keeps its first date. */
+  const handleAutoMarkSections = (throughEnd: number) => {
+    enqueueSectionOp(async () => {
+      const state = studyStateRef.current;
+      if (!state) return;
+      const all = sectionsRef.current;
+      const passed = all.filter((s) => s.end <= throughEnd);
+      if (!passed.length) return;
+      const result = applyAutoSectionMarks(state, book, chapter, passed, all, formatDateLocal(new Date()));
+      await sectionOpsRefLatest.current.runSectionResult(result);
+    });
+  };
+  const autoMarkRef = useRef(handleAutoMarkSections);
+  autoMarkRef.current = handleAutoMarkSections;
+  // The highest passed-section end the auto-mark has processed for
+  // THIS chapter on this mount — a section is considered once, the
+  // first time the position passes it; scrolling back up never
+  // re-fires (and never un-marks).
+  const autoWaterRef = useRef<{ forKey: string; through: number }>({ forKey: '', through: 0 });
   // v404: the chapter as a PDF (his pick, Nov 1 — Concept 1, "The
   // Chapter Page, Printed"). The export gathers THIS page's own
   // resolved model — the studio-resolved chapter data, the stored
@@ -1438,6 +1554,21 @@ export function ChapterPageView(props: ChapterPageProps) {
             <MaterialIcons name="favorite" size={15} color={palette.rasp} />
             <Text style={[styles.verseActText, { color: palette.inkSoft }]}>{keptTotal} kept</Text>
           </View>
+          {/* v559: the meta row's Read pill (the approved drawing's
+              small book-colour pill) — present only while at least
+              one section stands marked. It reports the section
+              track; the chapter's own Read pill lives in the header
+              above and is untouched. */}
+          {markedCount > 0 ? (
+            <View
+              testID="chapter-section-read-pill"
+              style={[styles.secReadPill, { backgroundColor: palette.rasp }]}
+              accessibilityLabel={`${markedCount} of ${sections.length} sections read`}
+            >
+              <MaterialIcons name="check" size={11} color="#FFFFFF" />
+              <Text style={styles.secReadPillText}>Read</Text>
+            </View>
+          ) : null}
         </View>
         {/* v304: the progress thread — the card's scroll-fraction
             fill on a 4px line spanning the header's bottom edge.
@@ -1486,14 +1617,43 @@ export function ChapterPageView(props: ChapterPageProps) {
           // the header's MEASURED bottom edge (this was a hard-coded
           // +190 that no longer matched the real header).
           let headEnd: number | null = null;
-          for (const s of sections) {
+          let headIndex = -1;
+          sections.forEach((s, i) => {
             const y = yByKey.current.get(`secwrap-${s.start}`);
-            if (y !== undefined && y <= contentOffset.y + headerHRef.current) headEnd = s.end;
-          }
+            if (y !== undefined && y <= contentOffset.y + headerHRef.current) {
+              headEnd = s.end;
+              headIndex = i;
+            }
+          });
           if (headEnd !== next.headEnd) next = { ...next, headEnd };
           if (next !== scrollStats.value) {
             scrollStats.value = next;
             for (const cb of scrollStats.listeners) cb();
+          }
+          // v559: the auto-mark door rides THIS head tracking — no
+          // second scroll machinery. A section is passed when the
+          // head has moved PAST it (a later section stands at the
+          // head, so the tracked position has reached its final
+          // verse); when the scroll reaches the bottom, every
+          // remaining section is passed. The watermark keeps each
+          // pass a one-time consideration per chapter per mount.
+          let passedThrough = 0;
+          if (headIndex > 0) {
+            for (let i = 0; i < headIndex; i++) passedThrough = Math.max(passedThrough, sections[i].end);
+          }
+          if (max > 0 && contentOffset.y >= max - 1 && sections.length) {
+            passedThrough = Math.max(passedThrough, sections[sections.length - 1].end);
+          }
+          // The mode rides the key: With-notes and Read-only carry
+          // different section lists, so a mode flip re-arms the
+          // watermark for the new list.
+          const waterKey = `${book}|${chapter}|${readOnly ? 'ro' : 'wn'}`;
+          if (autoWaterRef.current.forKey !== waterKey) {
+            autoWaterRef.current = { forKey: waterKey, through: 0 };
+          }
+          if (passedThrough > autoWaterRef.current.through) {
+            autoWaterRef.current.through = passedThrough;
+            autoMarkRef.current(passedThrough);
           }
         }}
         scrollEventThrottle={32}
@@ -1755,21 +1915,76 @@ export function ChapterPageView(props: ChapterPageProps) {
             <Text style={[styles.label, { color: palette.inkFaint }]}>Contents</Text>
             <Text style={[styles.tocNote, { color: palette.inkFaint }]}>Tap a line to jump ↓</Text>
           </View>
-          {sections.map((s, i) => (
-            <Pressable
+          {/* v559: the quiet count at the head of the list (the
+              approved drawing's "n of N sections"). */}
+          {sections.length > 0 ? (
+            <Text testID="chapter-section-count" style={[styles.secCount, { color: palette.inkSoft }]}>
+              {`${markedCount} of ${sections.length} sections`}
+            </Text>
+          ) : null}
+          {sections.map((s, i) => {
+            // v559: a marked section wears the check-off dress —
+            // the number becomes a filled check disc in the book
+            // colour, the title takes the Schedule check-off dress
+            // (line-through, colour dropped to the muted tone,
+            // weight unchanged), and a faint book-colour wash lies
+            // across the row. The NUMBER alone is the toggle door;
+            // the rest of the row still jumps, as it always did.
+            const marked = studyState
+              ? sectionReadDate(studyState, book, chapter, s.start, s.end) !== null
+              : false;
+            return (
+            <View
               key={s.start}
-              style={styles.tocRow}
-              onPress={() => {
-                const y = yByKey.current.get(`secwrap-${s.start}`);
-                if (y !== undefined) scrollToY(y);
-              }}
+              style={[
+                styles.tocRow,
+                styles.tocRowPad,
+                marked ? { backgroundColor: hexToRgba(palette.rasp, 0.1), borderRadius: 12 } : null,
+              ]}
             >
-              <Text style={[styles.tocNum, { color: palette.rasp }]}>{i + 1}</Text>
-              <Text style={[styles.tocTitle, { color: palette.ink }]}>{s.title ?? rangeLabel(s.start, s.end)}</Text>
-              <View style={[styles.leader, { borderBottomColor: palette.lineDark }]} />
-              <Text style={[styles.tocRange, { color: palette.inkSoft }]}>{rangeLabel(s.start, s.end)}</Text>
-            </Pressable>
-          ))}
+              <Pressable
+                testID={`toc-section-toggle-${s.start}-${s.end}`}
+                style={styles.tocNumSlot}
+                hitSlop={8}
+                onPress={() => handleToggleSection({ start: s.start, end: s.end })}
+                accessibilityLabel={
+                  marked
+                    ? `Section ${i + 1} read — tap to unmark`
+                    : `Mark section ${i + 1} as read`
+                }
+              >
+                {marked ? (
+                  <View style={[styles.tocCheckDisc, { backgroundColor: palette.rasp }]}>
+                    <MaterialIcons name="check" size={12} color="#FFFFFF" />
+                  </View>
+                ) : (
+                  <Text style={[styles.tocNum, { color: palette.rasp }]}>{i + 1}</Text>
+                )}
+              </Pressable>
+              <Pressable
+                style={styles.tocJump}
+                onPress={() => {
+                  const y = yByKey.current.get(`secwrap-${s.start}`);
+                  if (y !== undefined) scrollToY(y);
+                }}
+              >
+                <Text
+                  style={[
+                    styles.tocTitle,
+                    {
+                      color: marked ? palette.inkSoft : palette.ink,
+                      textDecorationLine: marked ? 'line-through' : 'none',
+                    },
+                  ]}
+                >
+                  {s.title ?? rangeLabel(s.start, s.end)}
+                </Text>
+                <View style={[styles.leader, { borderBottomColor: palette.lineDark }]} />
+                <Text style={[styles.tocRange, { color: palette.inkSoft }]}>{rangeLabel(s.start, s.end)}</Text>
+              </Pressable>
+            </View>
+            );
+          })}
         </View>
         ) : null}
 
@@ -1815,6 +2030,11 @@ export function ChapterPageView(props: ChapterPageProps) {
                 key={entry.start}
                 entry={entry}
                 printFrom={printFrom}
+                sectionRead={
+                  studyState
+                    ? sectionReadDate(studyState, book, chapter, section.start, section.end) !== null
+                    : false
+                }
                 stopMark={stopSeat?.mark ?? null}
                 stopMarkRole={stopSeat?.role}
                 onStopMarkPress={handleStopDoor}
@@ -2194,6 +2414,12 @@ const EntryView = memo(function EntryView(props: {
    * fold render exactly as before. Absent (every pre-v550 caller)
    * the passage prints from its first verse. */
   printFrom?: number;
+  /** v559: this entry's section stands marked read — its Scripture
+   * verses (and only they) wear the struck dress in the verse flow
+   * below: line-through, ink muted toward the section card's own
+   * ground. His note blocks render through BlockView/SeatedBlockView
+   * and never see this flag — his writing is never struck. */
+  sectionRead?: boolean;
   book: string;
   chapter: number;
   verseText: Map<number, string>;
@@ -2865,6 +3091,16 @@ const EntryView = memo(function EntryView(props: {
           {Array.from({ length: entry.end - firstVerse + 1 }, (_, i) => firstVerse + i).map((v) => {
             const verseBg = verseTintFor(palette, mergedVerseTints[v]);
             const verseStr = props.verseText.get(v) ?? '';
+            // v559: the struck dress for a marked section's verses
+            // — line-through, the ink muted toward THIS section
+            // card's own ground (the panel's muted tone, derived
+            // from the book family through the tone, never a pinned
+            // hex), the numeral muted with it. Verses only: his
+            // note blocks render elsewhere and never see this.
+            const struckVerse = props.sectionRead
+              ? { color: mix(palette.ink, props.tone.bg, 0.45), textDecorationLine: 'line-through' as const }
+              : null;
+            const struckNum = props.sectionRead ? { color: mix(props.tone.deep, props.tone.bg, 0.3) } : null;
             // v425 (Jonathan's order, Nov 3): "I want them to be
             // together based on my notes. I put the verses together
             // and wrote notes for those sets of verses." The entry's
@@ -2899,10 +3135,10 @@ const EntryView = memo(function EntryView(props: {
                   <NativeSelectableText
                     text={verseStr}
                     palette={palette}
-                    textStyle={[styles.entryVerse, { color: palette.ink }]}
+                    textStyle={[styles.entryVerse, { color: palette.ink }, struckVerse]}
                     wholeTint={verseBg}
                     highlights={mergedHighlights.filter((h) => h.verse === v)}
-                    lead={{ text: `${v} `, style: [styles.supTap, { color: props.tone.deep }] }}
+                    lead={{ text: `${v} `, style: [styles.supTap, { color: props.tone.deep }, struckNum] }}
                     onApplyTint={(range, tint) =>
                       // v427: a lead verse's selection writes to
                       // the LEAD entry — its own record, exactly
@@ -2918,9 +3154,10 @@ const EntryView = memo(function EntryView(props: {
                       styles.entryVerse,
                       { color: palette.ink },
                       verseBg ? { backgroundColor: verseBg } : null,
+                      struckVerse,
                     ]}
                   >
-                    <Text style={[styles.supTap, { color: props.tone.deep }]}>
+                    <Text style={[styles.supTap, { color: props.tone.deep }, struckNum]}>
                       {v}{' '}
                     </Text>
                     {verseStr}
@@ -3211,6 +3448,19 @@ const styles = StyleSheet.create({
   tocTitle: { fontWeight: '600', fontSize: 14.5 },
   leader: { flex: 1, borderBottomWidth: 1, borderStyle: 'dotted', minWidth: 14 },
   tocRange: { fontSize: 11.5 },
+  // v559: the section-read dress at the approved drawing's measure
+  // (section-read-mockups-v3.html) — the contents rows gain the
+  // drawing's 6px inset so the marked row's wash has its ground;
+  // the number's slot is the toggle door; the disc is the drawing's
+  // 20px filled check; the count line and the meta Read pill sit at
+  // the drawing's sizes.
+  tocRowPad: { paddingHorizontal: 6 },
+  tocNumSlot: { width: 22, alignItems: 'center', justifyContent: 'center' },
+  tocCheckDisc: { width: 20, height: 20, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  tocJump: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 9 },
+  secCount: { fontSize: 12, textAlign: 'right', paddingTop: 8, paddingRight: 2 },
+  secReadPill: { flexDirection: 'row', alignItems: 'center', gap: 3, borderRadius: 999, paddingVertical: 3, paddingLeft: 7, paddingRight: 9 },
+  secReadPillText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '700' },
   // v311: the section card at the drawing's measure (r16, 18px
   // padding) — tonal in With-notes, plain card in Read-only.
   sectionCard: { borderRadius: 16, paddingTop: 18, paddingHorizontal: 18, paddingBottom: 10, marginTop: 14 },

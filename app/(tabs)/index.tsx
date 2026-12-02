@@ -6298,7 +6298,7 @@ export default function HomeScreen() {
     if (moreShowFamilies) {
       const familyRows = buildFamiliesHubList(people);
       return (
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 8 + insets.top, paddingBottom: 24 }} style={{ backgroundColor: isSkinned ? undefined : pm.ground, marginTop: -insets.top }} onScroll={topFadeScrollHandler(moreFadeScrollY)} scrollEventThrottle={16}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 8 + insets.top, paddingBottom: 24 }} style={{ flex: 1, backgroundColor: isSkinned ? undefined : pm.ground, marginTop: -insets.top }} onScroll={topFadeScrollHandler(moreFadeScrollY)} scrollEventThrottle={16}>
           <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 2, paddingTop: 4, paddingBottom: 10 }}>
             <Pressable onPress={() => setMoreShowFamilies(false)} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 2, marginRight: 6 }, pressed && { opacity: 0.7 }]}>
               <MaterialIcons name="chevron-left" size={24} color={pm.deep} />
@@ -6344,7 +6344,7 @@ export default function HomeScreen() {
       { key: "budget", icon: "attach-money", label: "Budget", onPress: () => router.push("/budget-tracker") },
     ];
     return (
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 8 + insets.top, paddingBottom: 24 }} style={{ backgroundColor: isSkinned ? undefined : pm.ground, marginTop: -insets.top }} onScroll={topFadeScrollHandler(moreFadeScrollY)} scrollEventThrottle={16}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 8 + insets.top, paddingBottom: 24 }} style={{ flex: 1, backgroundColor: isSkinned ? undefined : pm.ground, marginTop: -insets.top }} onScroll={topFadeScrollHandler(moreFadeScrollY)} scrollEventThrottle={16}>
         <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", paddingHorizontal: 2, paddingTop: 4, paddingBottom: 10 }}>
           <View>
             <Text style={{ fontSize: 27, fontWeight: "800", letterSpacing: -0.5, color: pm.ink }}>More</Text>

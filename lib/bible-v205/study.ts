@@ -290,10 +290,14 @@ export function clearChapterRead(state: StudyState, book: string, chapter: numbe
 
 // ─── v559: the SECTION READ track ───────────────────────────────────────────
 // Per-section read marking in the reader (his Dec 1 ask, approved
-// drawing section-read-mockups-v3.html). Two doors mark a section —
-// tapping its number in the contents list, and the reading position
-// reaching the section's final verse — and both land here, in the
-// pure model, so the chapter-completion rule has exactly one home:
+// drawing section-read-mockups-v3.html). v564 (his Dec 3 verdict):
+// ONE door marks a section — his tap on the completion bubble,
+// which stands in two seats (beside the title in the contents
+// list, and at the head of the section's header row in the
+// reader). The v559 second door — the reading position reaching
+// the section's final verse — is REMOVED at his word: scrolling
+// never marks a section again. Both seats land here, in the pure
+// model, so the chapter-completion rule has exactly one home:
 //   · marking the LAST unmarked section completes the chapter —
 //     the caller runs the existing chapter door (markChapterRead)
 //     on the returned state, so the Journal line, the header Read
@@ -390,8 +394,9 @@ export interface SectionMarkResult {
   chapterDoor: SectionChapterDoor;
 }
 
-/** Pure: toggle ONE section (the contents-number door) and report
- * the chapter consequence against the chapter's full section list. */
+/** Pure: toggle ONE section (the bubble door, either seat) and
+ * report the chapter consequence against the chapter's full
+ * section list. */
 export function applySectionMark(
   state: StudyState,
   book: string,
@@ -419,33 +424,6 @@ export function applySectionMark(
     chapterDoor:
       chapterReadDate(next, book, chapter) !== null && !allSectionsMarked(next, book, chapter, allSections)
         ? 'clear'
-        : null,
-  };
-}
-
-/** Pure: mark every section in `passed` that is not yet marked
- * (the auto-mark door — the reading position reached their final
- * verses) and report the chapter consequence. Auto-mark only ever
- * marks; it never clears. Returns the SAME state when nothing was
- * newly marked, so the caller can skip the save. */
-export function applyAutoSectionMarks(
-  state: StudyState,
-  book: string,
-  chapter: number,
-  passed: SectionRange[],
-  allSections: SectionRange[],
-  dateISO: string,
-): SectionMarkResult {
-  let next = state;
-  for (const s of passed) {
-    next = setSectionRead(next, book, chapter, s.start, s.end, dateISO);
-  }
-  if (next === state) return { state, chapterDoor: null };
-  return {
-    state: next,
-    chapterDoor:
-      chapterReadDate(next, book, chapter) === null && allSectionsMarked(next, book, chapter, allSections)
-        ? 'mark'
         : null,
   };
 }

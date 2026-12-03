@@ -30,10 +30,20 @@
  *      Journal line, minted by the existing door); tapping a
  *      marked toggle on the completed chapter clears the chapter
  *      read and the Journal line survives;
- *  (e) door 2 end to end: the page's own scroll tracking — laying
- *      out the section cards and scrolling the reader's ScrollView
- *      past a section marks it; reaching the bottom marks the
- *      rest and completes the chapter.
+ *  (e) v564 — door 2 is GONE (his Dec 3 verdict): the same scroll
+ *      rig as the old auto-mark pin — lay out the section cards,
+ *      scroll past a section, reach the bottom — and NOTHING
+ *      marks: no section marks, no chapter read, no Journal line.
+ *      The negative pin, so position marking cannot creep back;
+ *  (f) v564 — the reader header bubble (the second seat of the
+ *      one door): each section band's head wears the same bubble
+ *      as the contents list — ring while unread, filled disc once
+ *      read, ≥44px effective target — the marked band's title
+ *      takes the struck + muted dress, and tapping the header
+ *      bubble runs the SAME toggle: the contents seat reflects
+ *      the mark, the last section completes the chapter, and
+ *      un-marking from the header clears the read while the
+ *      Journal line survives.
  */
 import React from 'react';
 import TestRenderer, { act, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
@@ -322,6 +332,11 @@ async function renderPage(): Promise<ReactTestRenderer> {
 const toggleOf = (root: ReactTestInstance, s: { start: number; end: number }) =>
   root.findByProps({ testID: `toc-section-toggle-${s.start}-${s.end}` });
 
+/** v564: the second seat of the same door — the bubble at the
+ * head of the section's own header row in the reader. */
+const headToggleOf = (root: ReactTestInstance, s: { start: number; end: number }) =>
+  root.findByProps({ testID: `section-read-toggle-${s.start}-${s.end}` });
+
 beforeEach(() => {
   rig.scheme = 'light';
   rig.accent = 'default';
@@ -465,14 +480,15 @@ describe('v559 (d) — door 1: the bubble tap completes and un-completes the cha
   });
 });
 
-describe('v559 (e) — door 2: the scroll position auto-marks', () => {
-  it('passing a section marks it; reaching the bottom marks the rest and completes the chapter', async () => {
+describe('v564 (e) — the scroll position marks NOTHING (the negative pin)', () => {
+  it('scrolling past every section and reaching the bottom leaves every mark unset', async () => {
     seedStore([]);
     const renderer = await renderPage();
     const root = renderer.root;
 
     // Lay out the section cards at known positions through their
-    // own onLayout (the band inside each card finds its card).
+    // own onLayout (the band inside each card finds its card) —
+    // the same rig the v559 auto-mark pin drove.
     const bands = root.findAllByType(SectionBand);
     expect(bands.length).toBe(SECTIONS.length);
     bands.forEach((band, i) => {
@@ -501,19 +517,116 @@ describe('v559 (e) — door 2: the scroll position auto-marks', () => {
         });
       });
 
-    // Scroll so the second section stands at the head: the first
-    // section has been read to its end and auto-marks.
+    // Past the first section, then the second, then hard to the
+    // bottom — under v559 each of these marked. Now: nothing.
     scrollTo(1100);
     await flush();
-    expect(storedStudy().sectionReads?.[`${BOOK}|${CHAPTER}|${SECTIONS[0].start}-${SECTIONS[0].end}`]).toBeTruthy();
-    expect(storedStudy().reads?.[`${BOOK}|${CHAPTER}`]).toBeUndefined();
-
-    // To the bottom: every remaining section marks, and the
-    // chapter completes through the door (Journal line minted).
+    scrollTo(2100);
+    await flush();
     scrollTo(100000 - 800, 100000);
     await flush();
-    expect(Object.keys(storedStudy().sectionReads ?? {}).length).toBe(SECTIONS.length);
+    expect(storedStudy().sectionReads ?? {}).toEqual({});
+    expect(storedStudy().reads?.[`${BOOK}|${CHAPTER}`]).toBeUndefined();
+    expect(storedJournal().filter((e) => e.kind === 'read')).toHaveLength(0);
+    // And the page still shows the unmarked dress everywhere.
+    expect(renderer.root.findByProps({ testID: 'chapter-section-count' }).props.children).toBe(
+      `0 of ${SECTIONS.length} sections`,
+    );
+    expect(renderer.root.findAllByProps({ testID: 'chapter-section-read-pill' })).toHaveLength(0);
+  });
+});
+
+describe('v564 (f) — the reader header bubble: the second seat of the one door', () => {
+  it('the band head wears the ring while unread and the disc once read; the marked title is struck + muted', async () => {
+    seedStore([SECTIONS[0]]);
+    const renderer = await renderPage();
+    const root = renderer.root;
+    const bands = root.findAllByType(SectionBand);
+    expect(bands.length).toBe(SECTIONS.length);
+
+    // Marked band: the bubble stands FILLED — the check disc in
+    // the book colour — and no empty ring remains.
+    const markedToggle = headToggleOf(root, SECTIONS[0]);
+    expect(
+      markedToggle.findAll(
+        (n) => n.type === View && flatten(n.props.style).backgroundColor === palette.rasp && flatten(n.props.style).width === 20,
+      ).length,
+    ).toBe(1);
+    expect(
+      markedToggle.findAll(
+        (n) => n.type === View && flatten(n.props.style).borderColor === palette.rasp && flatten(n.props.style).width === 23,
+      ).length,
+    ).toBe(0);
+    expect(markedToggle.findAllByType(Text).filter((n) => n.props.children === 'icon:check').length).toBe(1);
+    // The door is a real fingertip target: bubble + hit slop
+    // measures ≥44px in both axes in both states (23px ring or
+    // 20px disc, +12 slop on every side).
+    expect(markedToggle.props.hitSlop).toEqual({ top: 12, bottom: 12, left: 12, right: 12 });
+    expect(markedToggle.props.accessibilityLabel).toBe('Section 1 read — tap to unmark');
+    // The band's title takes the check-off dress.
+    const markedTitle = bands[0].findAll((n) => n.type === Text && n.props.children === SECTIONS[0].title);
+    expect(markedTitle.length).toBe(1);
+    expect(flatten(markedTitle[0].props.style).textDecorationLine).toBe('line-through');
+    expect(flatten(markedTitle[0].props.style).color).toBe(colors.muted);
+
+    // Unmarked band: the bubble stands EMPTY — a ring in the book
+    // colour, no fill, no disc — and the title is plain.
+    const plainToggle = headToggleOf(root, SECTIONS[1]);
+    const rings = plainToggle.findAll(
+      (n) => n.type === View && flatten(n.props.style).borderColor === palette.rasp && flatten(n.props.style).width === 23,
+    );
+    expect(rings.length).toBe(1);
+    expect(flatten(rings[0].props.style).height).toBe(23);
+    expect(flatten(rings[0].props.style).borderWidth).toBe(2);
+    expect(flatten(rings[0].props.style).backgroundColor).toBeUndefined();
+    expect(
+      plainToggle.findAll(
+        (n) => n.type === View && flatten(n.props.style).backgroundColor === palette.rasp && flatten(n.props.style).width === 20,
+      ).length,
+    ).toBe(0);
+    expect(plainToggle.props.hitSlop).toEqual({ top: 12, bottom: 12, left: 12, right: 12 });
+    expect(plainToggle.props.accessibilityLabel).toBe('Mark section 2 as read');
+    const plainTitle = bands[1].findAll((n) => n.type === Text && n.props.children === SECTIONS[1].title);
+    expect(plainTitle.length).toBe(1);
+    expect(flatten(plainTitle[0].props.style).textDecorationLine).toBe('none');
+    expect(flatten(plainTitle[0].props.style).color).toBe(palette.ink);
+  });
+
+  it('tapping the header bubble runs the same door: both seats reflect it, the last completes, un-marking clears', async () => {
+    seedStore(SECTIONS.slice(0, -1));
+    const renderer = await renderPage();
+    const last = SECTIONS[SECTIONS.length - 1];
+
+    await act(async () => {
+      headToggleOf(renderer.root, last).props.onPress();
+    });
+    await flush();
     expect(storedStudy().reads?.[`${BOOK}|${CHAPTER}`]).toBeTruthy();
+    expect(Object.keys(storedStudy().sectionReads ?? {}).length).toBe(SECTIONS.length);
+    expect(storedJournal().filter((e) => e.kind === 'read' && e.id === 'journal-read-Hebrews-6').length).toBe(1);
+    // The contents seat reflects the header tap: its toggle for
+    // the same section now wears the filled disc.
+    const tocSeat = toggleOf(renderer.root, last);
+    expect(
+      tocSeat.findAll(
+        (n) => n.type === View && flatten(n.props.style).backgroundColor === palette.rasp && flatten(n.props.style).width === 20,
+      ).length,
+    ).toBe(1);
+    // And the header seat itself now wears the disc too.
+    expect(
+      headToggleOf(renderer.root, last).findAll(
+        (n) => n.type === View && flatten(n.props.style).backgroundColor === palette.rasp && flatten(n.props.style).width === 20,
+      ).length,
+    ).toBe(1);
+
+    // Un-marking from the header seat clears the chapter read;
+    // the Journal line survives (the v554 rule, through this door
+    // exactly as through the contents door).
+    await act(async () => {
+      headToggleOf(renderer.root, SECTIONS[0]).props.onPress();
+    });
+    await flush();
+    expect(storedStudy().reads?.[`${BOOK}|${CHAPTER}`]).toBeUndefined();
     expect(storedJournal().filter((e) => e.kind === 'read' && e.id === 'journal-read-Hebrews-6').length).toBe(1);
   });
 });
@@ -521,16 +634,26 @@ describe('v559 (e) — door 2: the scroll position auto-marks', () => {
 describe('v559 — source pins for the seats the render cannot reach', () => {
   const page = readFileSync(join(process.cwd(), 'components/bible-v205/chapter-page.tsx'), 'utf8');
 
-  it('the auto-mark rides the existing head tracking (no second scroll listener)', () => {
-    // Exactly one onScroll in the page — the reader's own — and the
-    // passed-section computation sits inside it, fed by headIndex.
+  it('v564: the scroll handler never marks — no position-to-mark wiring remains', () => {
+    // Exactly one onScroll in the page — the reader's own, feeding
+    // the display stats only — and no trace of the removed door.
     expect(page.split('onScroll={').length - 1).toBe(1);
-    expect(page).toContain('passedThrough');
-    expect(page).toContain('autoMarkRef.current(passedThrough)');
+    expect(page).not.toContain('passedThrough');
+    expect(page).not.toContain('autoMarkRef');
+    expect(page).not.toContain('autoWaterRef');
+    expect(page).not.toContain('applyAutoSectionMarks');
+    expect(page).not.toContain('handleAutoMarkSections');
   });
 
-  it('marking carries no animation — no timing/spring is wired to either door', () => {
-    const doorBlock = page.slice(page.indexOf('const studyStateRef'), page.indexOf('const autoWaterRef'));
+  it('v564: the reader band carries the bubble door, wired to the one toggle', () => {
+    expect(page).toContain('onToggleSectionRead={() => handleToggleSection(');
+    const blocks = readFileSync(join(process.cwd(), 'components/bible-v205/blocks.tsx'), 'utf8');
+    expect(blocks).toContain('section-read-toggle-');
+    expect(blocks).toContain('onToggleSectionRead');
+  });
+
+  it('marking carries no animation — no timing/spring is wired to the door', () => {
+    const doorBlock = page.slice(page.indexOf('const studyStateRef'), page.indexOf('const [pdfBusy'));
     expect(doorBlock.length).toBeGreaterThan(0);
     expect(doorBlock).not.toContain('Animated');
     expect(doorBlock).not.toContain('withTiming');

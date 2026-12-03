@@ -127,7 +127,6 @@ import {
   type ProfileIdentity,
 } from '@/lib/bible-v205/bubbles';
 import {
-  applyAutoSectionMarks,
   applySectionMark,
   chapterDisplayMarks,
   chapterReadDate,
@@ -1271,21 +1270,31 @@ export function ChapterPageView(props: ChapterPageProps) {
   };
   // ─── v559: per-section read marking (his Dec 1 ask; approved
   // drawing section-read-mockups-v3.html) ─────────────────────────
-  // Two doors, one dress, both landing in the study store's pure
-  // model (applySectionMark / applyAutoSectionMarks), which also
-  // names the chapter consequence: marking the last unmarked
-  // section completes the chapter through the SAME doors above
-  // (the Journal line, header pill, tallies and queue follow for
-  // free), and un-marking one section of a section-completed
+  // v564 (his Dec 3 verdict on v559–v561): ONE door in two seats —
+  // the completion bubble beside the section's title in the
+  // CONTENTS list (v561) and the same bubble at the head of the
+  // section's own header row in the READER (the SectionBand) —
+  // both landing in the study store's pure model (applySectionMark),
+  // which also names the chapter consequence: marking the last
+  // unmarked section completes the chapter through the SAME doors
+  // above (the Journal line, header pill, tallies and queue follow
+  // for free), and un-marking one section of a section-completed
   // chapter clears the chapter read through unmarkChapterRead —
   // the Journal line survives, per the v554 rule inside that door.
   // Marking is instant and still — no animation (his rule: record
   // things stay still).
   //
+  // v564 REMOVED the v559 auto-mark: the reading position used to
+  // mark each section as the scroll head passed it, and he does
+  // not want that ("I don't like it automatically marking the
+  // verses off after I pass the section"). Sections now mark ONLY
+  // by hand. The scroll head still feeds the header's "Ver. X–Y"
+  // meta and the progress thread — display only, never a mark.
+  //
   // The section ops run one at a time through a promise chain and
-  // read the latest state from a ref, so a tap and an auto-mark
-  // landing together can never save over each other. The refs are
-  // assigned during render — the composerCloseRef discipline.
+  // read the latest state from a ref, so two quick taps can never
+  // save over each other. The refs are assigned during render —
+  // the composerCloseRef discipline.
   const studyStateRef = useRef<StudyState | null>(null);
   studyStateRef.current = studyState;
   const sectionsRef = useRef(sections);
@@ -1314,8 +1323,11 @@ export function ChapterPageView(props: ChapterPageProps) {
   };
   const sectionOpsRefLatest = useRef({ runSectionResult });
   sectionOpsRefLatest.current = { runSectionResult };
-  /** Door 1: tapping a section's NUMBER in the contents list
-   * toggles that section. (The rest of the row still jumps.) */
+  /** The one toggle door, two seats: the bubble beside the
+   * section's title in the contents list (the rest of that row
+   * still jumps) and the bubble at the head of the section's
+   * header row in the reader. Both run this — one handler, one
+   * state, so a mark made in either seat stands in both. */
   const handleToggleSection = (section: { start: number; end: number }) => {
     enqueueSectionOp(async () => {
       const state = studyStateRef.current;
@@ -1333,29 +1345,6 @@ export function ChapterPageView(props: ChapterPageProps) {
       await sectionOpsRefLatest.current.runSectionResult(result);
     });
   };
-  /** Door 2: the auto-mark — the reading position (the same head
-   * the v405 scroll stats track for the "Ver. X–Y" meta) reached
-   * the final verse of every section ending at or before
-   * `throughEnd`. Only ever marks; a section already marked (by
-   * either door) keeps its first date. */
-  const handleAutoMarkSections = (throughEnd: number) => {
-    enqueueSectionOp(async () => {
-      const state = studyStateRef.current;
-      if (!state) return;
-      const all = sectionsRef.current;
-      const passed = all.filter((s) => s.end <= throughEnd);
-      if (!passed.length) return;
-      const result = applyAutoSectionMarks(state, book, chapter, passed, all, formatDateLocal(new Date()));
-      await sectionOpsRefLatest.current.runSectionResult(result);
-    });
-  };
-  const autoMarkRef = useRef(handleAutoMarkSections);
-  autoMarkRef.current = handleAutoMarkSections;
-  // The highest passed-section end the auto-mark has processed for
-  // THIS chapter on this mount — a section is considered once, the
-  // first time the position passes it; scrolling back up never
-  // re-fires (and never un-marks).
-  const autoWaterRef = useRef<{ forKey: string; through: number }>({ forKey: '', through: 0 });
   // v404: the chapter as a PDF (his pick, Nov 1 — Concept 1, "The
   // Chapter Page, Printed"). The export gathers THIS page's own
   // resolved model — the studio-resolved chapter data, the stored
@@ -1617,12 +1606,10 @@ export function ChapterPageView(props: ChapterPageProps) {
           // the header's MEASURED bottom edge (this was a hard-coded
           // +190 that no longer matched the real header).
           let headEnd: number | null = null;
-          let headIndex = -1;
-          sections.forEach((s, i) => {
+          sections.forEach((s) => {
             const y = yByKey.current.get(`secwrap-${s.start}`);
             if (y !== undefined && y <= contentOffset.y + headerHRef.current) {
               headEnd = s.end;
-              headIndex = i;
             }
           });
           if (headEnd !== next.headEnd) next = { ...next, headEnd };
@@ -1630,31 +1617,12 @@ export function ChapterPageView(props: ChapterPageProps) {
             scrollStats.value = next;
             for (const cb of scrollStats.listeners) cb();
           }
-          // v559: the auto-mark door rides THIS head tracking — no
-          // second scroll machinery. A section is passed when the
-          // head has moved PAST it (a later section stands at the
-          // head, so the tracked position has reached its final
-          // verse); when the scroll reaches the bottom, every
-          // remaining section is passed. The watermark keeps each
-          // pass a one-time consideration per chapter per mount.
-          let passedThrough = 0;
-          if (headIndex > 0) {
-            for (let i = 0; i < headIndex; i++) passedThrough = Math.max(passedThrough, sections[i].end);
-          }
-          if (max > 0 && contentOffset.y >= max - 1 && sections.length) {
-            passedThrough = Math.max(passedThrough, sections[sections.length - 1].end);
-          }
-          // The mode rides the key: With-notes and Read-only carry
-          // different section lists, so a mode flip re-arms the
-          // watermark for the new list.
-          const waterKey = `${book}|${chapter}|${readOnly ? 'ro' : 'wn'}`;
-          if (autoWaterRef.current.forKey !== waterKey) {
-            autoWaterRef.current = { forKey: waterKey, through: 0 };
-          }
-          if (passedThrough > autoWaterRef.current.through) {
-            autoWaterRef.current.through = passedThrough;
-            autoMarkRef.current(passedThrough);
-          }
+          // v564: NOTHING else rides this head tracking. The v559
+          // auto-mark — sections marking themselves as the head
+          // passed them — is removed at his word (Dec 3): the head
+          // and the progress are display only (the meta label and
+          // the thread above), and a section marks only when he
+          // taps its bubble by hand.
         }}
         scrollEventThrottle={32}
         // v405: NO scroll lock, ever — native selection and the
@@ -2013,7 +1981,15 @@ export function ChapterPageView(props: ChapterPageProps) {
             ]}
             onLayout={(e) => yByKey.current.set(`secwrap-${section.start}`, e.nativeEvent.layout.y)}
           >
-            <SectionBand start={section.start} end={section.end} title={section.title} palette={palette} tone={tone} />
+            <SectionBand start={section.start} end={section.end} title={section.title} palette={palette} tone={tone}
+              sectionRead={
+                studyState
+                  ? sectionReadDate(studyState, book, chapter, section.start, section.end) !== null
+                  : false
+              }
+              sectionIndex={sIdx}
+              onToggleSectionRead={() => handleToggleSection({ start: section.start, end: section.end })}
+            />
             {folded.map(({ entry, printFrom }) => {
               // v405: the whole chapter mounts in one commit (no
               // v403 slicing gate) and every entry renders through

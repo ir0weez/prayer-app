@@ -22,7 +22,7 @@
 // for the Someone said kind-'quote' callout, whose dress is settled.
 
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import type { NoteCategory, StudyStatus, V205Block } from '@/lib/bible-v205/types';
 import { CATEGORY_META, type CategoryMeta } from '@/lib/bible-v205/categories';
@@ -71,19 +71,66 @@ export function SectionBand({
   title,
   palette,
   tone,
+  sectionRead,
+  sectionIndex,
+  onToggleSectionRead,
 }: {
   start: number;
   end: number;
   title: string | null;
   palette: BiblePalette;
   tone: BibleSectionTone;
+  /** v564: the section's read mark, when the caller wires the
+   * completion-bubble door (the chapter page does; Stories passes
+   * nothing and the band renders exactly as before). A marked
+   * section's title takes the check-off dress — line-through,
+   * colour dropped to the muted tone — the same dress the
+   * contents-list title takes. */
+  sectionRead?: boolean;
+  /** The section's 0-based seat in its chapter, for the door's
+   * accessibility label (the contents door's wording). */
+  sectionIndex?: number;
+  /** v564: the bubble's press — the SAME toggle handler the
+   * contents-list bubble runs, so a mark made in either seat
+   * stands in both. Absent = no bubble at all. */
+  onToggleSectionRead?: () => void;
 }) {
   return (
     <View style={styles.secHead}>
+      {onToggleSectionRead ? (
+        <Pressable
+          testID={`section-read-toggle-${start}-${end}`}
+          style={styles.secToggle}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          onPress={onToggleSectionRead}
+          accessibilityLabel={
+            sectionRead
+              ? `Section ${(sectionIndex ?? 0) + 1} read — tap to unmark`
+              : `Mark section ${(sectionIndex ?? 0) + 1} as read`
+          }
+        >
+          {sectionRead ? (
+            <View style={[styles.secCheckDisc, { backgroundColor: palette.rasp }]}>
+              <MaterialIcons name="check" size={12} color="#FFFFFF" />
+            </View>
+          ) : (
+            <View style={[styles.secBubble, { borderColor: palette.rasp }]} />
+          )}
+        </Pressable>
+      ) : null}
       <View style={[styles.secDot, { backgroundColor: tone.hue }]} />
       <Text style={[styles.secRange, { color: palette.ink }]}>{rangeLabel(start, end)}</Text>
       {title ? (
-        <Text style={[styles.secTitle, { color: palette.ink }]} numberOfLines={1}>
+        <Text
+          style={[
+            styles.secTitle,
+            {
+              color: sectionRead ? palette.inkSoft : palette.ink,
+              textDecorationLine: sectionRead ? 'line-through' : 'none',
+            },
+          ]}
+          numberOfLines={1}
+        >
           {title}
         </Text>
       ) : null}
@@ -897,6 +944,14 @@ const styles = StyleSheet.create({
   // v250 section-card head (the mockup's sechead): hue dot, strong
   // range, title, quiet chevron — the card around it carries the tone.
   secHead: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 4 },
+  // v564: the completion bubble at the band's head — the contents
+  // list's own bubble at the same measure (a 23px ring in the book
+  // colour while unread, the 20px filled check disc once read);
+  // with its hit slop the door measures ≥44px in both axes in
+  // both states (23+24 across, 20+24 across).
+  secToggle: { alignItems: 'center', justifyContent: 'center' },
+  secBubble: { width: 23, height: 23, borderRadius: 999, borderWidth: 2 },
+  secCheckDisc: { width: 20, height: 20, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   secDot: { width: 9, height: 9, borderRadius: 5 },
   secRange: { fontWeight: '800', fontSize: 15 },
   secTitle: { fontWeight: '700', fontSize: 15, flexShrink: 1 },

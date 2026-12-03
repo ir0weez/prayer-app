@@ -16,9 +16,12 @@
  *      and only then; un-marking a section while the chapter's
  *      sections are no longer all marked names 'clear'; every
  *      other toggle leaves the chapter track alone;
- *  (d) the auto-mark door (applyAutoSectionMarks): marks the
- *      passed set, completes at the final section, is a no-op by
- *      reference when nothing is new, and never clears;
+ *  (d) v564 — the auto-mark door is GONE (his Dec 3 verdict:
+ *      "I don't like it automatically marking the verses off after
+ *      I pass the section"): the model no longer exports
+ *      applyAutoSectionMarks, and neither the model nor the page
+ *      carries any position-to-mark wiring — negative pins, so
+ *      the door cannot creep back;
  *  (e) the doors end to end, through storage: completing via the
  *      section door runs markChapterRead — the chapter read lands,
  *      the section marks persist in the SAME stored state, the
@@ -50,10 +53,12 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
   },
 }));
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { markChapterRead, unmarkChapterRead } from "../bible-v205/rewards";
+import * as studyModule from "../bible-v205/study";
 import {
   allSectionsMarked,
-  applyAutoSectionMarks,
   applySectionMark,
   chapterReadDate,
   clearSectionRead,
@@ -212,27 +217,27 @@ describe("v559 (c) — applySectionMark: the toggle and the chapter rule", () =>
   });
 });
 
-describe("v559 (d) — applyAutoSectionMarks: the position door", () => {
-  it("marks the passed set and completes when the final section is passed", () => {
-    let state = seedStudyState();
-    const first = applyAutoSectionMarks(state, BOOK, CHAPTER, [SECTIONS[0]], SECTIONS, DATE);
-    expect(first.chapterDoor).toBeNull();
-    expect(sectionReadDate(first.state, BOOK, CHAPTER, 1, 7)).toBe(DATE);
-    const rest = applyAutoSectionMarks(first.state, BOOK, CHAPTER, [SECTIONS[1], SECTIONS[2]], SECTIONS, DATE);
-    expect(rest.chapterDoor).toBe("mark");
-    expect(allSectionsMarked(rest.state, BOOK, CHAPTER, SECTIONS)).toBe(true);
+describe("v564 (d) — the auto-mark door is gone, pinned shut", () => {
+  it("the model exports no position-to-mark door", () => {
+    expect("applyAutoSectionMarks" in studyModule).toBe(false);
+    // The one manual door is the only section-mark entry point.
+    expect(typeof studyModule.applySectionMark).toBe("function");
   });
 
-  it("is a no-op by reference when nothing passed is new — and never clears", () => {
-    let state = seedStudyState();
-    state = setSectionRead(state, BOOK, CHAPTER, 1, 7, DATE);
-    const again = applyAutoSectionMarks(state, BOOK, CHAPTER, [SECTIONS[0]], SECTIONS, "2026-12-02");
-    expect(again.state).toBe(state);
-    expect(again.chapterDoor).toBeNull();
-    // The standing mark keeps its FIRST date.
-    expect(sectionReadDate(again.state, BOOK, CHAPTER, 1, 7)).toBe(DATE);
-    const none = applyAutoSectionMarks(state, BOOK, CHAPTER, [], SECTIONS, DATE);
-    expect(none.state).toBe(state);
+  it("neither the model nor the page carries position-to-mark wiring", () => {
+    const model = readFileSync(join(process.cwd(), "lib/bible-v205/study.ts"), "utf8");
+    const page = readFileSync(join(process.cwd(), "components/bible-v205/chapter-page.tsx"), "utf8");
+    for (const src of [model, page]) {
+      expect(src).not.toContain("applyAutoSectionMarks");
+      expect(src).not.toContain("passedThrough");
+      expect(src).not.toContain("autoMarkRef");
+      expect(src).not.toContain("autoWaterRef");
+      expect(src).not.toContain("handleAutoMarkSections");
+    }
+    // The page's scroll handler still feeds the display stats
+    // (head + progress) — it just never marks.
+    expect(page).toContain("headEnd");
+    expect(page).toContain("scrollStats");
   });
 });
 

@@ -22,7 +22,7 @@
 // for the Someone said kind-'quote' callout, whose dress is settled.
 
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import type { NoteCategory, StudyStatus, V205Block } from '@/lib/bible-v205/types';
 import { CATEGORY_META, type CategoryMeta } from '@/lib/bible-v205/categories';
@@ -72,52 +72,27 @@ export function SectionBand({
   palette,
   tone,
   sectionRead,
-  sectionIndex,
-  onToggleSectionRead,
 }: {
   start: number;
   end: number;
   title: string | null;
   palette: BiblePalette;
   tone: BibleSectionTone;
-  /** v564: the section's read mark, when the caller wires the
-   * completion-bubble door (the chapter page does; Stories passes
-   * nothing and the band renders exactly as before). A marked
-   * section's title takes the check-off dress — line-through,
-   * colour dropped to the muted tone — the same dress the
-   * contents-list title takes. */
+  /** The section's read mark (the chapter page passes it; Stories
+   * passes nothing and the band renders exactly as before). A
+   * marked section's title takes the check-off dress —
+   * line-through, colour dropped to the muted tone — the same
+   * dress the contents-list title takes. The dress follows the
+   * section state however the mark was made.
+   * v565: the band carries NO door of its own — the v564 header
+   * bubble that stood at its head is out (his Dec 3 verdict:
+   * "I don't like it"). The tap lives on the section's verses
+   * themselves now (the chapter page's verse blocks), and the
+   * band is back to dot · range · title · chevron. */
   sectionRead?: boolean;
-  /** The section's 0-based seat in its chapter, for the door's
-   * accessibility label (the contents door's wording). */
-  sectionIndex?: number;
-  /** v564: the bubble's press — the SAME toggle handler the
-   * contents-list bubble runs, so a mark made in either seat
-   * stands in both. Absent = no bubble at all. */
-  onToggleSectionRead?: () => void;
 }) {
   return (
     <View style={styles.secHead}>
-      {onToggleSectionRead ? (
-        <Pressable
-          testID={`section-read-toggle-${start}-${end}`}
-          style={styles.secToggle}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          onPress={onToggleSectionRead}
-          accessibilityLabel={
-            sectionRead
-              ? `Section ${(sectionIndex ?? 0) + 1} read — tap to unmark`
-              : `Mark section ${(sectionIndex ?? 0) + 1} as read`
-          }
-        >
-          {sectionRead ? (
-            <View style={[styles.secCheckDisc, { backgroundColor: palette.rasp }]}>
-              <MaterialIcons name="check" size={12} color="#FFFFFF" />
-            </View>
-          ) : (
-            <View style={[styles.secBubble, { borderColor: palette.rasp }]} />
-          )}
-        </Pressable>
-      ) : null}
       <View style={[styles.secDot, { backgroundColor: tone.hue }]} />
       <Text style={[styles.secRange, { color: palette.ink }]}>{rangeLabel(start, end)}</Text>
       {title ? (
@@ -949,9 +924,6 @@ const styles = StyleSheet.create({
   // colour while unread, the 20px filled check disc once read);
   // with its hit slop the door measures ≥44px in both axes in
   // both states (23+24 across, 20+24 across).
-  secToggle: { alignItems: 'center', justifyContent: 'center' },
-  secBubble: { width: 23, height: 23, borderRadius: 999, borderWidth: 2 },
-  secCheckDisc: { width: 20, height: 20, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   secDot: { width: 9, height: 9, borderRadius: 5 },
   secRange: { fontWeight: '800', fontSize: 15 },
   secTitle: { fontWeight: '700', fontSize: 15, flexShrink: 1 },

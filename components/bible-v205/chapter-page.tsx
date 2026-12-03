@@ -127,15 +127,19 @@ import {
   type ProfileIdentity,
 } from '@/lib/bible-v205/bubbles';
 import {
-  applySectionMark,
+  applySectionSetToggle,
+  applySetMark,
   chapterDisplayMarks,
   chapterReadDate,
   chapterStatus,
+  expandSectionReadsToEntries,
   formatReadDate,
+  fullyMarkedSectionCount,
   loadStudyState,
-  markedSectionCount,
   saveStudyState,
-  sectionReadDate,
+  sectionFullyMarked,
+  setReadDate,
+  type SectionMarkResult,
   type StudyState,
 } from '@/lib/bible-v205/study';
 import { formatDateLocal } from '@/lib/date-utils';
@@ -694,7 +698,18 @@ export function ChapterPageView(props: ChapterPageProps) {
   );
   const notesSections = notesSplit.sections;
   const sections: DisplaySection[] = useMemo(
-    () => (readOnly ? buildReadOnlySections(chapterData, verseCount) : notesSections),
+    () =>
+      readOnly
+        ? isBareChapter(chapterData)
+          ? // v565 (his Dec 3 ruling): a chapter with no sets checks
+            // off CHUNK by chunk in both modes — the reader's
+            // read-only sections on a bare chapter are the merged
+            // ≤3-verse chunks, the same boundaries With-notes'
+            // chunked fallback builds, so a set mark means the
+            // same verses whichever mode he made it in.
+            mergeVerseOnlyEntries(buildReadOnlySections(chapterData, verseCount))
+          : buildReadOnlySections(chapterData, verseCount)
+        : notesSections,
     [readOnly, chapterData, verseCount, notesSections],
   );
   const displayMarks: MarksMap = readOnly ? marks : notesSplit.marks;
@@ -703,6 +718,9 @@ export function ChapterPageView(props: ChapterPageProps) {
   // buildDisplaySections' chunked fallback; read-only sections stay
   // per-verse for the reader, so Stories alone receives the merged
   // sections — same chunk boundaries, so kept marks agree across modes.
+  // v565: on a bare chapter the read-only READER now takes the merged
+  // sections too (the check-off unit ruling above), so this merge is
+  // already applied there and simply re-affirms it — idempotent.
   const storyBase: DisplaySection[] = useMemo(
     () => (readOnly && isBareChapter(chapterData) ? mergeVerseOnlyEntries(sections) : sections),
     [readOnly, chapterData, sections],
@@ -836,10 +854,25 @@ export function ChapterPageView(props: ChapterPageProps) {
   const display = studyState
     ? chapterDisplayMarks(studyState, book, chapter, chapterHasNotes(book, chapter, studioImports))
     : null;
-  // v559: how many of this mode's sections stand marked read —
-  // drives the meta row's Read pill and (in With-notes mode) the
-  // contents list's count line and row dress.
-  const markedCount = studyState ? markedSectionCount(studyState, book, chapter, sections) : 0;
+  // v559→v565: how many of this mode's sections stand FULLY
+  // marked read (every set inside read — the count keeps its
+  // shape, computed from the sets underneath) — drives the meta
+  // row's Read pill and (in With-notes mode) the contents
+  // list's count line and row dress.
+  const markedCount = studyState ? fullyMarkedSectionCount(studyState, book, chapter, sections) : 0;
+  // v565: this chapter's marked SET keys ("start-end") — the
+  // per-set read lookup every EntryView strikes and bubbles by.
+  const markedSetKeys = useMemo(() => {
+    const out = new Set<string>();
+    const track = studyState?.entryReads;
+    if (track) {
+      const prefix = `${book}|${chapter}|`;
+      for (const key of Object.keys(track)) {
+        if (key.startsWith(prefix)) out.add(key.slice(prefix.length));
+      }
+    }
+    return out;
+  }, [studyState, book, chapter]);
 
   const keptTotal = flat.filter((f) =>
     isKept(displayMarks, book, chapter, f.entry.start, f.entry.end, f.entry.blocks.some((b) => b.kind === 'highlight')),
@@ -1268,45 +1301,64 @@ export function ChapterPageView(props: ChapterPageProps) {
     if (readDate !== null) await handleClearRead();
     else await handleMarkRead();
   };
-  // ─── v559: per-section read marking (his Dec 1 ask; approved
-  // drawing section-read-mockups-v3.html) ─────────────────────────
-  // v564 (his Dec 3 verdict on v559–v561): ONE door in two seats —
-  // the completion bubble beside the section's title in the
-  // CONTENTS list (v561) and the same bubble at the head of the
-  // section's own header row in the READER (the SectionBand) —
-  // both landing in the study store's pure model (applySectionMark),
-  // which also names the chapter consequence: marking the last
-  // unmarked section completes the chapter through the SAME doors
-  // above (the Journal line, header pill, tallies and queue follow
-  // for free), and un-marking one section of a section-completed
-  // chapter clears the chapter read through unmarkChapterRead —
-  // the Journal line survives, per the v554 rule inside that door.
-  // Marking is instant and still — no animation (his rule: record
-  // things stay still).
+  // ─── v559→v565: per-SET read marking (his Dec 1 ask; his
+  // Dec 3 refinement) ────────────────────────────────────────────
+  // The check-off unit is the SET — one note grouping (entry).
+  // Within a section (Hebrews 2 was his example) verse 1 stands
+  // alone as one set and verses 2–4 together as the next; a tap
+  // crosses off THAT set's verses, not the whole section's. The
+  // doors land in the study store's pure model (applySetMark /
+  // applySectionSetToggle), which also names the chapter
+  // consequence: marking the last unmarked SET completes the
+  // chapter through the SAME doors above (the Journal line,
+  // header pill, tallies and queue follow for free), and
+  // un-marking any set of a set-completed chapter clears the
+  // chapter read through unmarkChapterRead — the Journal line
+  // survives, per the v554 rule inside that door. Marking is
+  // instant and still — no animation (his rule: record things
+  // stay still).
   //
-  // v564 REMOVED the v559 auto-mark: the reading position used to
-  // mark each section as the scroll head passed it, and he does
-  // not want that ("I don't like it automatically marking the
-  // verses off after I pass the section"). Sections now mark ONLY
-  // by hand. The scroll head still feeds the header's "Ver. X–Y"
-  // meta and the progress thread — display only, never a mark.
+  // v564 REMOVED the v559 auto-mark: the reading position used
+  // to mark each section as the scroll head passed it, and he
+  // does not want that ("I don't like it automatically marking
+  // the verses off after I pass the section"). Sets now mark
+  // ONLY by hand. The scroll head still feeds the header's
+  // "Ver. X–Y" meta and the progress thread — display only,
+  // never a mark.
   //
-  // The section ops run one at a time through a promise chain and
-  // read the latest state from a ref, so two quick taps can never
-  // save over each other. The refs are assigned during render —
-  // the composerCloseRef discipline.
+  // v565 (his Dec 3 verdict on the v564 reader header bubble —
+  // "I don't like it... Can we make the verse itself tappable
+  // to cross off those verses?"): the header bubble is OUT. The
+  // set's one reader door is its FIRST VERSE (his follow-up
+  // ruling, same day: taps toggle only there — a tap landing
+  // anywhere else in the text while he stops a scroll must
+  // never silently check a set off; every later verse stays
+  // inert, exactly as v367 left it). A brief set-start bubble
+  // stood beside that verse in the first cut and came out the
+  // same day — one doorstep is enough; the strike across the
+  // set is the state display. The contents-list bubble (v561)
+  // keeps its seat and its meaning at the section level: it
+  // fills when every set in the section stands read, and
+  // tapping it checks or unchecks the section's sets all at
+  // once (its own handler below). One state under every door.
+  //
+  // The set ops run one at a time through a promise chain and
+  // read the latest state from a ref, so two quick taps can
+  // never save over each other. The refs are assigned during
+  // render — the composerCloseRef discipline.
   const studyStateRef = useRef<StudyState | null>(null);
   studyStateRef.current = studyState;
   const sectionsRef = useRef(sections);
   sectionsRef.current = sections;
   const sectionOpsRef = useRef<Promise<void>>(Promise.resolve());
-  const enqueueSectionOp = (op: () => Promise<void>) => {
+  const enqueueSectionOp = useCallback((op: () => Promise<void>) => {
     sectionOpsRef.current = sectionOpsRef.current.then(op, op);
-  };
-  /** Run one computed section-mark result: the chapter door when
-   * the model names one (its own save persists the section marks
-   * with the chapter mark in one write), else a plain store save. */
-  const runSectionResult = async (result: ReturnType<typeof applySectionMark>) => {
+  }, []);
+  /** Run one computed set-mark result: the chapter door when
+   * the model names one (its own save persists the set marks
+   * with the chapter mark in one write), else a plain store
+   * save. */
+  const runSectionResult = async (result: SectionMarkResult) => {
     if (result.chapterDoor === 'mark') {
       const done = await markChapterRead(result.state, book, chapter, undefined, studioImports);
       studyStateRef.current = done.state;
@@ -1323,28 +1375,75 @@ export function ChapterPageView(props: ChapterPageProps) {
   };
   const sectionOpsRefLatest = useRef({ runSectionResult });
   sectionOpsRefLatest.current = { runSectionResult };
-  /** The one toggle door, two seats: the bubble beside the
-   * section's title in the contents list (the rest of that row
-   * still jumps) and the bubble at the head of the section's
-   * header row in the reader. Both run this — one handler, one
-   * state, so a mark made in either seat stands in both. */
+  /** The SET toggle door: a plain tap on the set's FIRST verse
+   * in the reader (EntryView seats the tap observer on that
+   * verse's block alone). EntryView hands up the entry that
+   * OWNS the tapped verse (the v427 routing: a folded lead-in
+   * verse belongs to its lead entry, every other verse to its
+   * host entry). Stable across renders (refs only), so the
+   * memoized EntryView never re-renders for this prop's sake. */
+  const handleToggleSet = useCallback(
+    (owner: { start: number; end: number }) => {
+      enqueueSectionOp(async () => {
+        const state = studyStateRef.current;
+        if (!state) return;
+        const marked = setReadDate(state, book, chapter, owner.start, owner.end) !== null;
+        const allSets = sectionsRef.current.flatMap((s) => s.entries);
+        const result = applySetMark(
+          state,
+          book,
+          chapter,
+          owner,
+          !marked,
+          allSets,
+          formatDateLocal(new Date()),
+        );
+        await sectionOpsRefLatest.current.runSectionResult(result);
+      });
+    },
+    [book, chapter, enqueueSectionOp],
+  );
+  /** The SECTION toggle door: the bubble beside the section's
+   * title in the contents list (the rest of that row still
+   * jumps). It checks or unchecks every set in the section at
+   * once, against the same state the set doors write. */
   const handleToggleSection = (section: { start: number; end: number }) => {
     enqueueSectionOp(async () => {
       const state = studyStateRef.current;
       if (!state) return;
-      const marked = sectionReadDate(state, book, chapter, section.start, section.end) !== null;
-      const result = applySectionMark(
+      const full = sectionsRef.current.find((s) => s.start === section.start && s.end === section.end);
+      if (!full) return;
+      const allSets = sectionsRef.current.flatMap((s) => s.entries);
+      const result = applySectionSetToggle(
         state,
         book,
         chapter,
-        section,
-        !marked,
-        sectionsRef.current,
+        full.entries,
+        allSets,
         formatDateLocal(new Date()),
       );
       await sectionOpsRefLatest.current.runSectionResult(result);
     });
   };
+  // v565 migration: this chapter's legacy SECTION marks
+  // (v559–v564) expand into the set track the first time the
+  // chapter opens with its entries known — every entry inside
+  // a marked section's range takes the mark (he read them;
+  // that is what his mark meant), and the legacy keys retire.
+  // Runs against the With-notes entries (his note groupings —
+  // the sets his marks were made among), whatever mode the
+  // reader is showing. The model returns the same state by
+  // reference once there is nothing left to expand, so this
+  // settles after one pass.
+  useEffect(() => {
+    if (!studyState || !versesLoaded) return;
+    const entries = notesSections.flatMap((s) => s.entries);
+    const next = expandSectionReadsToEntries(studyState, book, chapter, entries);
+    if (next === studyState) return;
+    studyStateRef.current = next;
+    setStudyState(next);
+    void saveStudyState(next);
+  }, [studyState, notesSections, versesLoaded, book, chapter]);
   // v404: the chapter as a PDF (his pick, Nov 1 — Concept 1, "The
   // Chapter Page, Printed"). The export gathers THIS page's own
   // resolved model — the studio-resolved chapter data, the stored
@@ -1905,8 +2004,12 @@ export function ChapterPageView(props: ChapterPageProps) {
             // generous hit slop, so the door is a real fingertip
             // target (v559 made the bare number alone the door,
             // and it was too small to hit).
+            // v565: "marked" here is the section AGGREGATE — the
+            // bubble fills when every SET inside the section
+            // stands read, and the tap checks or unchecks all of
+            // the section's sets at once (handleToggleSection).
             const marked = studyState
-              ? sectionReadDate(studyState, book, chapter, s.start, s.end) !== null
+              ? sectionFullyMarked(studyState, book, chapter, s.entries)
               : false;
             return (
             <View
@@ -1984,11 +2087,9 @@ export function ChapterPageView(props: ChapterPageProps) {
             <SectionBand start={section.start} end={section.end} title={section.title} palette={palette} tone={tone}
               sectionRead={
                 studyState
-                  ? sectionReadDate(studyState, book, chapter, section.start, section.end) !== null
+                  ? sectionFullyMarked(studyState, book, chapter, section.entries)
                   : false
               }
-              sectionIndex={sIdx}
-              onToggleSectionRead={() => handleToggleSection({ start: section.start, end: section.end })}
             />
             {folded.map(({ entry, printFrom }) => {
               // v405: the whole chapter mounts in one commit (no
@@ -2014,11 +2115,7 @@ export function ChapterPageView(props: ChapterPageProps) {
                 key={entry.start}
                 entry={entry}
                 printFrom={printFrom}
-                sectionRead={
-                  studyState
-                    ? sectionReadDate(studyState, book, chapter, section.start, section.end) !== null
-                    : false
-                }
+                markedSets={markedSetKeys}
                 stopMark={stopSeat?.mark ?? null}
                 stopMarkRole={stopSeat?.role}
                 onStopMarkPress={handleStopDoor}
@@ -2046,6 +2143,7 @@ export function ChapterPageView(props: ChapterPageProps) {
                 bottomReserve={112}
                 entryScreenTop={entryY !== undefined ? entryY - scrollYRef.current : null}
                 sectionStart={section.start}
+                onToggleSet={handleToggleSet}
                 blockSpan={derived.blockSpan}
                 seatRequest={seatRequest}
                 actions={entryActions}
@@ -2389,6 +2487,31 @@ export interface EntryActions {
   verseSeatOpen: (entry: V205Entry, yWithinEntry: number) => void;
 }
 
+/** v565: what counts as a PLAIN tap on a verse block (his Dec 3
+ * order: the verse itself is the SET check-off tap). The
+ * verse block only OBSERVES touches — it never claims the
+ * responder — so the platform's long-press selection, its menu
+ * and its handle drags run exactly as they always have (v405);
+ * the observer fires the toggle only when a touch both begins
+ * and ends on the same verse, quickly and nearly still: under
+ * the platform's long-press timeout (~500ms), so a selection
+ * press can never read as a tap, and within the scroll slop, so
+ * a scroll's first movement can never read as one either. */
+const VERSE_TAP_MAX_MS = 350;
+const VERSE_TAP_SLOP_PX = 10;
+
+/** v565: the check-off door's wording for one SET — carried by
+ * the set's first verse, its one door in the reader: "Mark
+ * verses 2–4 as read" / "Verses 2–4 read — tap to unmark"; a
+ * lone verse reads "Mark verse 6 as read" / "Verse 6 read —
+ * tap to unmark". */
+function setToggleLabel(owner: { start: number; end: number }, marked: boolean): string {
+  const noun = owner.start === owner.end ? `verse ${owner.start}` : `verses ${owner.start}–${owner.end}`;
+  return marked
+    ? `${noun.charAt(0).toUpperCase()}${noun.slice(1)} read — tap to unmark`
+    : `Mark ${noun} as read`;
+}
+
 const EntryView = memo(function EntryView(props: {
   entry: V205Entry;
   /** v550: the first verse of this row's passage that prints —
@@ -2398,12 +2521,13 @@ const EntryView = memo(function EntryView(props: {
    * fold render exactly as before. Absent (every pre-v550 caller)
    * the passage prints from its first verse. */
   printFrom?: number;
-  /** v559: this entry's section stands marked read — its Scripture
-   * verses (and only they) wear the struck dress in the verse flow
-   * below: line-through, ink muted toward the section card's own
-   * ground. His note blocks render through BlockView/SeatedBlockView
-   * and never see this flag — his writing is never struck. */
-  sectionRead?: boolean;
+  /** v565: the chapter's marked SET keys ("start-end") — a set
+   * stands marked when its key is in the set. Each verse's
+   * struck dress reads its OWN set's mark from it (the v427
+   * owner routing decides which set a verse belongs to). His
+   * note blocks render through BlockView/SeatedBlockView and
+   * never see this — his writing is never struck. */
+  markedSets?: ReadonlySet<string>;
   book: string;
   chapter: number;
   verseText: Map<number, string>;
@@ -2460,6 +2584,14 @@ const EntryView = memo(function EntryView(props: {
   /** The start verse of the section this entry sits in (the
    * registerY anchor's other half). */
   sectionStart: number;
+  /** v565: the SET toggle door — a plain tap on a SET'S FIRST
+   * verse hands up the entry that OWNS that verse (the v427
+   * lead routing: a folded lead-in verse's owner is its lead
+   * entry, every other verse's owner is its host entry) and
+   * the page toggles THAT SET's mark. Every later verse of the
+   * set carries no tap at all (his ruling: no accidents).
+   * Absent, the verses carry no tap. */
+  onToggleSet?: (owner: { start: number; end: number }) => void;
   /** v390: the span of the record that hosts this entry's
    * commentary blocks — the PARENT entry's span when a '#' split
    * dealt the blocks to this piece, else the entry's own. Block
@@ -2544,6 +2676,12 @@ const EntryView = memo(function EntryView(props: {
   // verse — with room beneath it for the box — on screen.
   const verseYRef = useRef(new Map<number, number>());
   const versesBoxYRef = useRef(0);
+  // v565: the verse tap's touch-start record — which verse the
+  // current touch began on, when, and where (see VERSE_TAP_MAX_MS
+  // above). One record is enough: a plain tap is one finger, and
+  // a second finger's start simply replaces the record, so no
+  // multi-touch gesture can ever read as a tap.
+  const verseTapStartRef = useRef<{ verse: number; t: number; x: number; y: number } | null>(null);
   // v361: this entry's root and its standing mark cluster, for the
   // seat report — the cluster's bottom edge measured against the
   // entry root (measureLayout), handed to the page's seat check so
@@ -3075,16 +3213,26 @@ const EntryView = memo(function EntryView(props: {
           {Array.from({ length: entry.end - firstVerse + 1 }, (_, i) => firstVerse + i).map((v) => {
             const verseBg = verseTintFor(palette, mergedVerseTints[v]);
             const verseStr = props.verseText.get(v) ?? '';
-            // v559: the struck dress for a marked section's verses
-            // — line-through, the ink muted toward THIS section
-            // card's own ground (the panel's muted tone, derived
-            // from the book family through the tone, never a pinned
-            // hex), the numeral muted with it. Verses only: his
-            // note blocks render elsewhere and never see this.
-            const struckVerse = props.sectionRead
+            // v565: the set this verse belongs to — the v427
+            // ownership routing decides (a folded lead-in verse
+            // belongs to its lead entry; every other verse to
+            // its host entry). The set is the check-off unit:
+            // its mark drives this verse's struck dress, the
+            // bubble at the set's first verse, and the verse
+            // tap's toggle.
+            const owner = leadForVerse(v) ?? entry;
+            const setMarked = props.markedSets?.has(`${owner.start}-${owner.end}`) ?? false;
+            // v559→v565: the struck dress for a marked SET's
+            // verses — line-through, the ink muted toward THIS
+            // section card's own ground (the panel's muted tone,
+            // derived from the book family through the tone,
+            // never a pinned hex), the numeral muted with it.
+            // Verses only: his note blocks render elsewhere and
+            // never see this.
+            const struckVerse = setMarked
               ? { color: mix(palette.ink, props.tone.bg, 0.45), textDecorationLine: 'line-through' as const }
               : null;
-            const struckNum = props.sectionRead ? { color: mix(props.tone.deep, props.tone.bg, 0.3) } : null;
+            const struckNum = setMarked ? { color: mix(props.tone.deep, props.tone.bg, 0.3) } : null;
             // v425 (Jonathan's order, Nov 3): "I want them to be
             // together based on my notes. I put the verses together
             // and wrote notes for those sets of verses." The entry's
@@ -3105,15 +3253,69 @@ const EntryView = memo(function EntryView(props: {
             // v367: a plain tap on the verse TEXT is inert; the
             // selection actions are what open the note composer
             // homed on that verse (openComposerForVerse).
+            // v565 (his Dec 3 order, refined the same day): the
+            // SET check-off tap seats on the set's FIRST VERSE
+            // alone — the first verse of the set as it prints in
+            // this passage (a lead set's door is its first lead
+            // verse; a set whose opening verses printed in an
+            // earlier row doors at its first printed verse
+            // here). His reason: no accidents — a tap landing
+            // anywhere else while he stops a scroll must never
+            // silently check a set off, so every later verse's
+            // block is a bare View, inert exactly as v367 left
+            // it. The door verse's block carries no handler on
+            // the text either, and never claims the responder:
+            // it only observes the touch as it passes
+            // (onTouchStart / onTouchEnd) and fires on a quick,
+            // nearly-still begin-and-end on this same verse —
+            // so the native long-press selection, its menu
+            // (Note / Bubble / tints) and its handle drags are
+            // untouched on every verse, exactly as v367/v405
+            // left them. The toggle routes by the v427
+            // ownership computed above: the owner handed up is
+            // the verse's set.
             // v356: the verse item also caches its top inside
             // entryVerses (onLayout), for the verse-open scroll —
             // in the flow that is the top of the line the verse
             // starts on, which is what the scroll landing needs.
+            const isSetDoor = props.onToggleSet != null && v === Math.max(owner.start, firstVerse);
             const verseBlock = (
               <View
                 key={v}
                 style={styles.verseBlock}
                 onLayout={(e) => verseYRef.current.set(v, e.nativeEvent.layout.y)}
+                {...(isSetDoor
+                  ? {
+                      testID: `section-read-verse-toggle-${owner.start}-${owner.end}`,
+                      accessibilityLabel: setToggleLabel(owner, setMarked),
+                      onTouchStart: (e: { nativeEvent: { timestamp: number; pageX: number; pageY: number } }) => {
+                        verseTapStartRef.current = {
+                          verse: v,
+                          t: e.nativeEvent.timestamp,
+                          x: e.nativeEvent.pageX,
+                          y: e.nativeEvent.pageY,
+                        };
+                      },
+                      onTouchEnd: (e: { nativeEvent: { timestamp: number; pageX: number; pageY: number } }) => {
+                        const start = verseTapStartRef.current;
+                        verseTapStartRef.current = null;
+                        if (!start || start.verse !== v) return;
+                        const dt = e.nativeEvent.timestamp - start.t;
+                        const dx = e.nativeEvent.pageX - start.x;
+                        const dy = e.nativeEvent.pageY - start.y;
+                        if (
+                          dt >= 0 &&
+                          dt <= VERSE_TAP_MAX_MS &&
+                          dx * dx + dy * dy <= VERSE_TAP_SLOP_PX * VERSE_TAP_SLOP_PX
+                        ) {
+                          props.onToggleSet!(owner);
+                        }
+                      },
+                      onTouchCancel: () => {
+                        if (verseTapStartRef.current?.verse === v) verseTapStartRef.current = null;
+                      },
+                    }
+                  : null)}
               >
                 {verseStr ? (
                   <NativeSelectableText

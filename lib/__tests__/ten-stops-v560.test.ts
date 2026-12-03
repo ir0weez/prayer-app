@@ -80,8 +80,13 @@ const PROVERBS_STOPS = [
 
 describe('v560 Ten Stops registry — ten tours', () => {
   it('exactly ten, Proverbs appended after 2 Kings, Hebrews still first', () => {
+    // v563 RE-BASE (2026-12-02): Song of Solomon was generated,
+    // verified and hosted the same way and registered in
+    // v563, appended after Proverbs — the registry now holds
+    // eleven; the ten tours of v560 still lead in the same
+    // order.
     const all = tenStopsRegistry();
-    expect(all.length).toBe(10);
+    expect(all.length).toBe(11);
     expect(all.map((e) => e.book)).toEqual([
       'Hebrews',
       'Genesis',
@@ -93,6 +98,7 @@ describe('v560 Ten Stops registry — ten tours', () => {
       '1 Kings',
       '2 Kings',
       'Proverbs',
+      'Song of Solomon',
     ]);
     expect(all[0].book).toBe('Hebrews');
   });
@@ -137,9 +143,14 @@ describe('v560 Ten Stops registry — ten tours', () => {
     expect(SECOND_KINGS.movements).toHaveLength(10);
   });
 
-  it('Song of Solomon — commentary complete, no tour — carries the null seat now', () => {
-    expect(getTenStops('Song of Solomon')).toBeNull();
-    expect(tenStopsTranscript('Song of Solomon')).toBeNull();
+  it('Jonah — the next written commentary, no tour — carries the null seat now', () => {
+    // v563 RE-BASE (2026-12-02): this seat was Song of
+    // Solomon's in v560; it has a tour now too (registered in
+    // v563, pinned in ten-stops-v563.test.ts). Jonah — the
+    // next written commentary after Song of Solomon, no
+    // tour — carries the null seat instead.
+    expect(getTenStops('Jonah')).toBeNull();
+    expect(tenStopsTranscript('Jonah')).toBeNull();
   });
 });
 

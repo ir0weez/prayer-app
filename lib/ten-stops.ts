@@ -360,6 +360,43 @@ const REGISTRY: TenStops[] = [
       { title: 'A Virtuous Woman', passage: 'Proverbs 31:10-31', startSec: 838.6 },
     ],
   },
+  {
+    book: 'Song of Solomon',
+    title: 'Ten Stops in Song of Solomon',
+    // The shown duration: 11:43 = 703s. The file itself probes
+    // at 703.5s; the registry carries 703 so every surface
+    // says 11:43 (NotebookLM's own shown length for the tour),
+    // as above. The tour stands under the 15-minute floor —
+    // flagged, untrimmed, as generated (the 1 Samuel tour
+    // stands under the floor the same way).
+    durationSec: 703,
+    sizeBytes: 3716267,
+    url: 'https://github.com/ir0weez/prayer-app/releases/download/ten-stops-library/song-of-solomon-ten-stops.m4a',
+    fileName: 'song-of-solomon-ten-stops.m4a',
+    // The ten stops (v563), from the tour's own transcript
+    // (local faster-whisper run over the phone copy,
+    // 2026-12-02): each startSec is the announcement moment,
+    // verified in order. The stops are Jonathan's
+    // session-verdict list, locked by him 2026-12-02 — all
+    // ten earned their seats on session singling-out, no
+    // fill picks needed. No steering calls were needed: the
+    // list carries none of his superseded positions, and his
+    // notes went in whole and unedited — and the one flagged
+    // reserve, Song 8:6-7, was never among the ten and
+    // appears nowhere in the tour.
+    movements: [
+      { title: 'Looking for Sheep', passage: 'Song of Solomon 1:5-7', startSec: 92.5 },
+      { title: 'A Banquet Feast', passage: 'Song of Solomon 2:3-7', startSec: 148.9 },
+      { title: 'Seeking The King', passage: 'Song of Solomon 3:1-5', startSec: 226.6 },
+      { title: 'The Beauty of the Bride', passage: 'Song of Solomon 4:1-8', startSec: 285.1 },
+      { title: 'Lovesick', passage: 'Song of Solomon 5:2-8', startSec: 360.8 },
+      { title: 'The Grooms Response', passage: 'Song of Solomon 6:4-10', startSec: 425.0 },
+      { title: 'The Qualities of His Bride', passage: 'Song of Solomon 7:1-5', startSec: 474.0 },
+      { title: 'Lean on Him', passage: 'Song of Solomon 8:5', startSec: 533.0 },
+      { title: 'The Little Sister', passage: 'Song of Solomon 8:8-10', startSec: 579.1 },
+      { title: 'Return!', passage: 'Song of Solomon 8:14', startSec: 622.6 },
+    ],
+  },
 ];
 
 /** Every Ten Stops tour the app knows about (a copy — callers

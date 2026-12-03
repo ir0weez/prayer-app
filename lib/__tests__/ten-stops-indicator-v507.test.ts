@@ -249,7 +249,10 @@ describe('v507 model — only registered books carry an indicator', () => {
     // v560 RE-BASE (2026-12-01): Proverbs is registered now
     // too. Song of Solomon — commentary complete, no tour —
     // carries the unregistered case.
-    expect(getTenStops('Song of Solomon')).toBeNull();
+    // v563 RE-BASE (2026-12-02): Song of Solomon is registered
+    // now too. Jonah — the next written commentary, no tour —
+    // carries the unregistered case.
+    expect(getTenStops('Jonah')).toBeNull();
     expect(getTenStops('Hebrews')).not.toBeNull();
     expect(getTenStops('Genesis')).not.toBeNull();
   });

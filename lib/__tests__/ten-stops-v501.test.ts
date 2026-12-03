@@ -149,8 +149,11 @@ describe('v501 Ten Stops registry', () => {
     // v560 RE-BASE (2026-12-01): Proverbs was generated, verified
     // and hosted the same way and registered in v560 — the
     // registry now holds ten; Hebrews still leads.
+    // v563 RE-BASE (2026-12-02): Song of Solomon was generated,
+    // verified and hosted the same way and registered in
+    // v563 — the registry now holds eleven; Hebrews still leads.
     const all = tenStopsRegistry();
-    expect(all.length).toBe(10);
+    expect(all.length).toBe(11);
     const e = all[0];
     expect(e.book).toBe('Hebrews');
     expect(e.title).toBe('Ten Stops in Hebrews');
@@ -198,7 +201,10 @@ describe('v501 Ten Stops registry', () => {
     // v560 RE-BASE (2026-12-01): Proverbs has a tour now too.
     // Song of Solomon (commentary complete, no tour) carries
     // the null case instead.
-    expect(getTenStops('Song of Solomon')).toBeNull();
+    // v563 RE-BASE (2026-12-02): Song of Solomon has a tour now
+    // too. Jonah (the next written commentary, no tour) carries
+    // the null case instead.
+    expect(getTenStops('Jonah')).toBeNull();
     expect(getTenStops('Romans')).toBeNull();
     expect(getTenStops('Not A Book')).toBeNull();
   });

@@ -397,6 +397,48 @@ const REGISTRY: TenStops[] = [
       { title: 'Return!', passage: 'Song of Solomon 8:14', startSec: 622.6 },
     ],
   },
+  {
+    book: 'Jonah',
+    title: 'Ten Stops in Jonah',
+    // The shown duration: 23:04 = 1384s. The file itself probes
+    // at 1384.6s; the registry carries 1384 so every surface
+    // says 23:04 (NotebookLM's own shown length for the tour),
+    // as above. The tour stands PAST the 15–20-minute target —
+    // long for a four-chapter book — flagged, untrimmed, as
+    // generated (the Joshua and 2 Kings tours stand over the
+    // ceiling the same way).
+    durationSec: 1384,
+    sizeBytes: 7303169,
+    url: 'https://github.com/ir0weez/prayer-app/releases/download/ten-stops-library/jonah-ten-stops.m4a',
+    fileName: 'jonah-ten-stops.m4a',
+    // The ten stops (v566), from the tour's own transcript
+    // (local faster-whisper run over the phone copy,
+    // 2026-12-04): each startSec is the announcement moment,
+    // verified in order. The stops are Jonathan's
+    // session-verdict list, locked by him 2026-12-03 WITH the
+    // swap he picked at lock time — Jonah 3:10 stands as its
+    // own Stop 8 and the 4:6-8 seat folded into Stop 10 as
+    // its companion — so no stop in the locked tour is a
+    // fill. One steering call WAS made, his own pick
+    // (2026-12-03: steer the generated wording): at Stop 7
+    // the flagged 3:5-9 line is framed by his own resolution,
+    // quoted in the audio — "I don't believe a person must
+    // repent to receive salvation. Don't get it twisted" —
+    // and the transcript verifies the landing. His notes
+    // themselves went in whole and unedited.
+    movements: [
+      { title: 'Run Jonah, Run', passage: 'Jonah 1:1-3', startSec: 123.6 },
+      { title: 'Jonah is Caught', passage: 'Jonah 1:4-10', startSec: 276.7 },
+      { title: "Jonah's Solution", passage: 'Jonah 1:11-16', startSec: 399.3 },
+      { title: "Jonah's Prayer", passage: 'Jonah 2:1-9', startSec: 500.4 },
+      { title: 'Vomited On Land', passage: 'Jonah 2:10', startSec: 644.5 },
+      { title: 'Jonah Preaches', passage: 'Jonah 3:1-4', startSec: 709.6 },
+      { title: 'The People Believe', passage: 'Jonah 3:5-9', startSec: 807.6 },
+      { title: 'The Lord Grants Mercy', passage: 'Jonah 3:10', startSec: 949.1 },
+      { title: "Jonah's Anger", passage: 'Jonah 4:1-5', startSec: 1019.6 },
+      { title: 'Pity for Life', passage: 'Jonah 4:9-11', startSec: 1134.5 },
+    ],
+  },
 ];
 
 /** Every Ten Stops tour the app knows about (a copy — callers

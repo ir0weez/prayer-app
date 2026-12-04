@@ -252,7 +252,10 @@ describe('v507 model — only registered books carry an indicator', () => {
     // v563 RE-BASE (2026-12-02): Song of Solomon is registered
     // now too. Jonah — the next written commentary, no tour —
     // carries the unregistered case.
-    expect(getTenStops('Jonah')).toBeNull();
+    // v566 RE-BASE (2026-12-04): Jonah is registered now too.
+    // Ecclesiastes — the next written commentary, no tour —
+    // carries the unregistered case.
+    expect(getTenStops('Ecclesiastes')).toBeNull();
     expect(getTenStops('Hebrews')).not.toBeNull();
     expect(getTenStops('Genesis')).not.toBeNull();
   });

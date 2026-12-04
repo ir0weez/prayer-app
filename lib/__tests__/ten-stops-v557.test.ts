@@ -91,8 +91,12 @@ describe('v557 Ten Stops registry — nine tours', () => {
     // v563, appended after Proverbs — the registry now holds
     // eleven; the nine tours of v557 still lead in the same
     // order.
+    // v566 RE-BASE (2026-12-04): Jonah was generated, verified
+    // and hosted the same way and registered in v566, appended
+    // after Song of Solomon — the registry now holds twelve;
+    // the nine tours of v557 still lead in the same order.
     const all = tenStopsRegistry();
-    expect(all.length).toBe(11);
+    expect(all.length).toBe(12);
     expect(all.map((e) => e.book)).toEqual([
       'Hebrews',
       'Genesis',
@@ -105,6 +109,7 @@ describe('v557 Ten Stops registry — nine tours', () => {
       '2 Kings',
       'Proverbs',
       'Song of Solomon',
+      'Jonah',
     ]);
     expect(all[0].book).toBe('Hebrews');
   });

@@ -155,8 +155,11 @@ describe('v501 Ten Stops registry', () => {
     // v566 RE-BASE (2026-12-04): Jonah was generated, verified
     // and hosted the same way and registered in v566 — the
     // registry now holds twelve; Hebrews still leads.
+    // v567 RE-BASE (2026-12-07): Ecclesiastes was generated, verified
+    // and hosted the same way and registered in v567 — the
+    // registry now holds thirteen; Hebrews still leads.
     const all = tenStopsRegistry();
-    expect(all.length).toBe(12);
+    expect(all.length).toBe(13);
     const e = all[0];
     expect(e.book).toBe('Hebrews');
     expect(e.title).toBe('Ten Stops in Hebrews');
@@ -210,7 +213,10 @@ describe('v501 Ten Stops registry', () => {
     // v566 RE-BASE (2026-12-04): Jonah has a tour now too.
     // Ecclesiastes (the next written commentary, no tour)
     // carries the null case instead.
-    expect(getTenStops('Ecclesiastes')).toBeNull();
+    // v567 RE-BASE (2026-12-07): Ecclesiastes has a tour now
+    // too. Isaiah (the next written commentary, no tour)
+    // carries the null case instead.
+    expect(getTenStops('Isaiah')).toBeNull();
     expect(getTenStops('Romans')).toBeNull();
     expect(getTenStops('Not A Book')).toBeNull();
   });

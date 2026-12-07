@@ -106,8 +106,12 @@ describe('v508 Ten Stops registry — three tours', () => {
     // and hosted the same way and registered in v566, appended
     // after Song of Solomon — the registry now holds twelve;
     // the v508 three still lead in the same order.
+    // v567 RE-BASE (2026-12-07): Ecclesiastes was generated, verified
+    // and hosted the same way and registered in v567, appended
+    // after Jonah — the registry now holds thirteen;
+    // the v508 three still lead in the same order.
     const all = tenStopsRegistry();
-    expect(all.length).toBe(12);
+    expect(all.length).toBe(13);
     expect(all.map((e) => e.book)).toEqual([
       'Hebrews',
       'Genesis',
@@ -121,6 +125,7 @@ describe('v508 Ten Stops registry — three tours', () => {
       'Proverbs',
       'Song of Solomon',
       'Jonah',
+      'Ecclesiastes',
     ]);
   });
 
@@ -322,6 +327,10 @@ describe('v508 transcripts — the tours’ own words, at segment level', () => 
     // with its tour in v566 (246 segments; pinned in
     // ten-stops-v566.test.ts). Ecclesiastes — no tour —
     // carries the null case instead.
+    // v567 RE-BASE (2026-12-07): Ecclesiastes' transcript
+    // landed with its tour in v567 (235 segments; pinned in
+    // ten-stops-v567.test.ts). Isaiah — no tour — carries
+    // the null case instead.
     expect(tenStopsTranscript('Joshua')).toHaveLength(289);
     expect(tenStopsTranscript('Ruth')).toHaveLength(226);
     expect(tenStopsTranscript('1 Samuel')).toHaveLength(326);
@@ -331,7 +340,8 @@ describe('v508 transcripts — the tours’ own words, at segment level', () => 
     expect(tenStopsTranscript('Proverbs')).toHaveLength(183);
     expect(tenStopsTranscript('Song of Solomon')).toHaveLength(127);
     expect(tenStopsTranscript('Jonah')).toHaveLength(246);
-    expect(tenStopsTranscript('Ecclesiastes')).toBeNull();
+    expect(tenStopsTranscript('Ecclesiastes')).toHaveLength(235);
+    expect(tenStopsTranscript('Isaiah')).toBeNull();
   });
 
   it('segments open at 0 and stay in spoken order for every tour', () => {

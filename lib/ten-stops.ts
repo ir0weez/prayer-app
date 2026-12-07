@@ -439,6 +439,50 @@ const REGISTRY: TenStops[] = [
       { title: 'Pity for Life', passage: 'Jonah 4:9-11', startSec: 1134.5 },
     ],
   },
+  {
+    book: 'Ecclesiastes',
+    title: 'Ten Stops in Ecclesiastes',
+    // The shown duration: 20:48 = 1248s. The file itself probes
+    // at 1248.1s; the registry carries 1248 so every surface
+    // says 20:48 (NotebookLM's own shown length for the tour),
+    // as above. The tour stands just PAST the 15–20-minute
+    // target — flagged, untrimmed, as generated (the Jonah,
+    // Joshua and 2 Kings tours stand over the target the
+    // same way).
+    durationSec: 1248,
+    sizeBytes: 6583668,
+    url: 'https://github.com/ir0weez/prayer-app/releases/download/ten-stops-library/ecclesiastes-ten-stops.m4a',
+    fileName: 'ecclesiastes-ten-stops.m4a',
+    // The ten stops (v567), from the tour's own transcript
+    // (local faster-whisper run over the phone copy,
+    // 2026-12-07): each startSec is the announcement moment,
+    // verified in order. The stops are Jonathan's
+    // session-verdict list, locked by him 2026-12-07 — all
+    // ten earned their seats on session singling-out, no
+    // fill picks needed. One steering call WAS made, his own
+    // pick (2026-12-07: steer the generated wording): at
+    // Stop 6 the flagged Rhett and Link passage is framed by
+    // his settled view — trust rests on what is proven over
+    // time, and no one's heart can be pronounced settled from
+    // the outside — with his own sorrow for them quoted in
+    // the audio ("I do have a certain degree of sorrow for
+    // them though. It's not all judgment"); their interior
+    // state is nowhere pronounced settled fact, and the
+    // transcript verifies the landing. His notes themselves
+    // went in whole and unedited.
+    movements: [
+      { title: 'The Preacher King', passage: 'Ecclesiastes 1:12-18', startSec: 97.9 },
+      { title: 'The End of Labor', passage: 'Ecclesiastes 2:18-23', startSec: 211.7 },
+      { title: 'Oppression Speaks', passage: 'Ecclesiastes 4:1-3', startSec: 302.3 },
+      { title: 'Religious Practice', passage: 'Ecclesiastes 5:1-7', startSec: 421.2 },
+      { title: 'Continual Evil', passage: 'Ecclesiastes 6:1-6', startSec: 539.8 },
+      { title: 'Time & Judgement', passage: 'Ecclesiastes 8:1-8', startSec: 608.9 },
+      { title: 'Wisdom Saves', passage: 'Ecclesiastes 9:13-18', startSec: 764.8 },
+      { title: 'Sharpening Tools', passage: 'Ecclesiastes 10:8-11', startSec: 817.2 },
+      { title: 'Right Now', passage: 'Ecclesiastes 11:1-8', startSec: 951.8 },
+      { title: 'The Conclusion', passage: 'Ecclesiastes 12:13-14', startSec: 1039.4 },
+    ],
+  },
 ];
 
 /** Every Ten Stops tour the app knows about (a copy — callers

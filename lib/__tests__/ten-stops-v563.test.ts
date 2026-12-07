@@ -90,8 +90,12 @@ describe('v563 Ten Stops registry — eleven tours', () => {
     // and hosted the same way and registered in v566, appended
     // after Song of Solomon — the registry now holds twelve;
     // the eleven tours of v563 still lead in the same order.
+    // v567 RE-BASE (2026-12-07): Ecclesiastes was generated, verified
+    // and hosted the same way and registered in v567, appended
+    // after Jonah — the registry now holds thirteen;
+    // the eleven tours of v563 still lead in the same order.
     const all = tenStopsRegistry();
-    expect(all.length).toBe(12);
+    expect(all.length).toBe(13);
     expect(all.map((e) => e.book)).toEqual([
       'Hebrews',
       'Genesis',
@@ -105,6 +109,7 @@ describe('v563 Ten Stops registry — eleven tours', () => {
       'Proverbs',
       'Song of Solomon',
       'Jonah',
+      'Ecclesiastes',
     ]);
     expect(all[0].book).toBe('Hebrews');
   });
@@ -156,8 +161,12 @@ describe('v563 Ten Stops registry — eleven tours', () => {
     // (registered in v566, pinned in ten-stops-v566.test.ts).
     // Ecclesiastes — the next written commentary, no tour —
     // carries the null seat instead.
-    expect(getTenStops('Ecclesiastes')).toBeNull();
-    expect(tenStopsTranscript('Ecclesiastes')).toBeNull();
+    // v567 RE-BASE (2026-12-07): Ecclesiastes has a tour now
+    // too (registered in v567, pinned in
+    // ten-stops-v567.test.ts). Isaiah — the next written
+    // commentary, no tour — carries the null seat instead.
+    expect(getTenStops('Isaiah')).toBeNull();
+    expect(tenStopsTranscript('Isaiah')).toBeNull();
   });
 });
 

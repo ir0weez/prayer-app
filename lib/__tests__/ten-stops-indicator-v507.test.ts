@@ -255,7 +255,10 @@ describe('v507 model — only registered books carry an indicator', () => {
     // v566 RE-BASE (2026-12-04): Jonah is registered now too.
     // Ecclesiastes — the next written commentary, no tour —
     // carries the unregistered case.
-    expect(getTenStops('Ecclesiastes')).toBeNull();
+    // v567 RE-BASE (2026-12-07): Ecclesiastes is registered
+    // now too. Isaiah — the next written commentary, no
+    // tour — carries the unregistered case.
+    expect(getTenStops('Isaiah')).toBeNull();
     expect(getTenStops('Hebrews')).not.toBeNull();
     expect(getTenStops('Genesis')).not.toBeNull();
   });

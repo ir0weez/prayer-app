@@ -470,13 +470,17 @@ describe("v336 wiring (source pins)", () => {
     // chain gained its sixth arm ("Weather", the shared
     // Weather/Temperature label); the routing shape is
     // otherwise unchanged.
+    // v568 amendment (Dec 9): the Grocery door joined — the
+    // chain gained its seventh arm ("Grocery") ahead of the
+    // Get Gas fallback; the routing shape is still otherwise
+    // unchanged.
     expect(tab).toContain("keywordPageKindForEvent(event, detectedKeyword?.label)");
     expect(tab).toContain("keywordPagePath(pageKind)");
     expect(tab).toContain("params: { eventId: event.id, eventDate: event.date }");
     // The card wears the door's keyword wholesale (scene, colours,
     // icon) — the call sites keep their long-standing shape.
     expect(tab).toContain("const keyword = pageKind");
-    expect(tab).toContain('pageKind === "news" ? "News" : pageKind === "email" ? "Email" : pageKind === "food" ? "Meal" : pageKind === "dailyBrief" ? "Daily Brief" : pageKind === "weather" ? "Weather" : "Get Gas"');
+    expect(tab).toContain('pageKind === "news" ? "News" : pageKind === "email" ? "Email" : pageKind === "food" ? "Meal" : pageKind === "dailyBrief" ? "Daily Brief" : pageKind === "weather" ? "Weather" : pageKind === "grocery" ? "Grocery" : "Get Gas"');
     expect(tab).toContain("label={keyword.label}");
   });
 

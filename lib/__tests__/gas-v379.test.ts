@@ -118,7 +118,10 @@ describe("v379 Gas door routing", () => {
     // arm's own shape is unchanged.
     // v490 amendment (Nov 10): the Weather door joined ahead of
     // the fallback the same way; the Gas arm is still the tail.
-    expect(scheduleTab).toContain('pageKind === "food" ? "Meal" : pageKind === "dailyBrief" ? "Daily Brief" : pageKind === "weather" ? "Weather" : "Get Gas"');
+    // v568 amendment (Dec 9): the Grocery door joined ahead of
+    // the fallback the same way ("Grocery"); the Gas arm is
+    // still the tail.
+    expect(scheduleTab).toContain('pageKind === "food" ? "Meal" : pageKind === "dailyBrief" ? "Daily Brief" : pageKind === "weather" ? "Weather" : pageKind === "grocery" ? "Grocery" : "Get Gas"');
   });
 });
 

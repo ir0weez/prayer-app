@@ -64,9 +64,15 @@ export function KeywordPageHeader({
 export function FinishedBar({
   m,
   onFinished,
+  label = "Finished",
 }: {
   m: NewsEmailMaterialFamily;
   onFinished: () => void;
+  /** v568: a page may name its own completion (the Grocery List
+   * page's bar reads "Mark shopping done" — Jonathan's words for
+   * the trip's check-off). The default keeps every sibling page's
+   * bar exactly as it was. */
+  label?: string;
 }) {
   const insets = useSafeAreaInsets();
   return (
@@ -79,11 +85,11 @@ export function FinishedBar({
       <Pressable
         onPress={onFinished}
         accessibilityRole="button"
-        accessibilityLabel="Finished"
+        accessibilityLabel={label}
         style={[styles.finishedButton, { backgroundColor: m.seed }]}
       >
         <MaterialIcons name="check" size={19} color={m.onSeed} />
-        <Text style={[styles.finishedText, { color: m.onSeed }]}>Finished</Text>
+        <Text style={[styles.finishedText, { color: m.onSeed }]}>{label}</Text>
       </Pressable>
     </View>
   );

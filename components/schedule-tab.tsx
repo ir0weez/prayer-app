@@ -8293,9 +8293,13 @@ function EventCardInner({
   // (detected "Meal") is claimed as a door too.
   // v379: the Gas door joins them — its card wears the "Get Gas"
   // keyword (the map's own gas label) wholesale, like the others.
+  // v568: the Grocery door joins them — a grocery trip's tap opens
+  // the Grocery List page (lib/grocery-list.ts); the claim matches
+  // the card's own keyword resolution, so the door and the Grocery
+  // artwork always agree, and the card wears "Grocery" wholesale.
   const pageKind = keywordPageKindForEvent(event, detectedKeyword?.label);
   const keyword = pageKind
-    ? EVENT_KEYWORD_MAP.find((k) => k.label === (pageKind === "news" ? "News" : pageKind === "email" ? "Email" : pageKind === "food" ? "Meal" : pageKind === "dailyBrief" ? "Daily Brief" : pageKind === "weather" ? "Weather" : "Get Gas")) ?? detectedKeyword
+    ? EVENT_KEYWORD_MAP.find((k) => k.label === (pageKind === "news" ? "News" : pageKind === "email" ? "Email" : pageKind === "food" ? "Meal" : pageKind === "dailyBrief" ? "Daily Brief" : pageKind === "weather" ? "Weather" : pageKind === "grocery" ? "Grocery" : "Get Gas")) ?? detectedKeyword
     : detectedKeyword;
   // v313: on the branches that ALSO render the compact S/E read, a
   // note spelling out that same "Season {n} Episode {m}" says the

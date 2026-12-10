@@ -54,9 +54,24 @@
  * rules: the stored label wins outright; a title LEADING with
  * "Weather" or "Temperature" claims it the way "News" does;
  * any other stored keyword still wins over the title.
+ *
+ * v568 — the Grocery door (Jonathan, Dec 9 — he picked Concept 2
+ * "The Page" from grocery-list-concepts-v1.html): a grocery trip
+ * opens the Grocery List page (lib/grocery-list.ts) — a check-off
+ * list that auto-sorts under its group headers and carries a
+ * remembered price per product. The claim matches the trigger
+ * the card's own artwork uses, so the door and the artwork
+ * always agree: the stored "Grocery" label wins outright (the
+ * label createScheduleEvent stores for a "Grocery Shopping"
+ * title); a title LEADING with "Grocery Shopping" claims it the
+ * way "News" does; and an unstored event whose detected label
+ * resolves to "Grocery" (title/location/notes detection — the
+ * card's own resolution, passed in as `resolvedLabel`) is
+ * claimed the way Meal is. Any other stored keyword still wins
+ * outright.
  */
 
-export type KeywordPageKind = "news" | "email" | "food" | "gas" | "dailyBrief" | "weather";
+export type KeywordPageKind = "news" | "email" | "food" | "gas" | "dailyBrief" | "weather" | "grocery";
 
 export function keywordPageKindForEvent(
   event: {
@@ -72,6 +87,7 @@ export function keywordPageKindForEvent(
     if (event.keyword === "Get Gas" || event.keyword === "Gas") return "gas";
     if (event.keyword === "Daily Brief") return "dailyBrief";
     if (event.keyword === "Weather" || event.keyword === "Temperature") return "weather";
+    if (event.keyword === "Grocery") return "grocery";
     return null;
   }
   const title = (event.title ?? "").trim().toLowerCase();
@@ -80,17 +96,19 @@ export function keywordPageKindForEvent(
   if (/^gas\b/.test(title)) return "gas";
   if (/^daily brief\b/.test(title)) return "dailyBrief";
   if (/^(weather|temperature)\b/.test(title)) return "weather";
+  if (/^grocery shopping\b/.test(title)) return "grocery";
   if (resolvedLabel === "Meal") return "food";
   if (resolvedLabel === "Get Gas") return "gas";
   if (resolvedLabel === "Daily Brief") return "dailyBrief";
   if (resolvedLabel === "Weather" || resolvedLabel === "Temperature") return "weather";
+  if (resolvedLabel === "Grocery") return "grocery";
   return null;
 }
 
 /** The route a keyword page opens at. */
 export function keywordPagePath(
   kind: KeywordPageKind,
-): "/news" | "/email" | "/food" | "/gas" | "/daily-brief" | "/weather" {
+): "/news" | "/email" | "/food" | "/gas" | "/daily-brief" | "/weather" | "/grocery-list" {
   return kind === "news"
     ? "/news"
     : kind === "email"
@@ -101,5 +119,7 @@ export function keywordPagePath(
           ? "/daily-brief"
           : kind === "weather"
             ? "/weather"
-            : "/gas";
+            : kind === "grocery"
+              ? "/grocery-list"
+              : "/gas";
 }
